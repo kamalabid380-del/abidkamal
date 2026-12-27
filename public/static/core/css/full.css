@@ -1727,3 +1727,9 @@ main > article.max-w-3xl {
         font-size: 23px;
     }
 }
+section.max-w-5xl.mx-auto.px-4.sm\:px-6.pt-12.sm\:pt-20.pb-20.sm\:pb-24 {
+    position: relative;
+    margin: 0 auto;
+    width: 50%;
+    padding: 0 0 25px;
+}
