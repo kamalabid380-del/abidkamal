@@ -1,2 +1,2 @@
-https://abidkamal-k7zv.vercel.app/work/
+https://abidkamal-k7zv.vercel.app/
 # abidkamal
