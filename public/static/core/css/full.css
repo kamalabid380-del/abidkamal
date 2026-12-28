@@ -1729,7 +1729,7 @@ main > article.max-w-3xl {
 }
 .inner-wrapover{
    width:95%;
-   position:realtive;
+   position: relative;
    margin: 0 auto;
    z-index:999;
 }
