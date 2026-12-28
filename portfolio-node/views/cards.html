@@ -1,0 +1,3 @@
+<div class="grid">{% for p in projects %}
+<a class="card" href="/work/{{ p.slug }}/"><img src="/static/img/{{ p.image }}" alt="{{ p.title }}" loading="lazy"><h3>{{ p.title }}</h3><p>{{ p.summary }}</p></a>
+{% endfor %}</div>

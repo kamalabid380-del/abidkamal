@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block title %}{{ project.title }} | Abid Kamal{% endblock %}{% block content %}
+<h1>{{ project.title }}</h1><p>{{ project.summary }}</p>
+<p>{{ project.skills | join(", ") }}</p>
+<img class="wide" src="/static/img/{{ project.image }}" alt="{{ project.title }}">
+<p><a class="button" href="/contact/">Discuss a similar project</a></p>
+{% endblock %}

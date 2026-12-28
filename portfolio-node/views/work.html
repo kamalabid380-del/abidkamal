@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% block title %}Work | Abid Kamal{% endblock %}{% block content %}
+<h1>Work</h1>
+<p class="filters"><a href="/work/">All</a>{% for s in skills %}<a href="/work/?skill={{ s | urlencode }}"{% if s == skill %} aria-current="page"{% endif %}>{{ s }}</a>{% endfor %}</p>
+{% include "cards.html" %}{% if not projects.length %}<p>Samples for this service are not online yet. Contact me to see examples.</p>{% endif %}
+{% endblock %}
