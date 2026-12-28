@@ -36,5 +36,20 @@ async function initDb() {
   return ready;
 }
 const query = async (...args) => { await initDb(); return pool.query(...args); };
+async function transaction(callback) {
+  await initDb();
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await callback(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
 const hashPassword = (password, salt) => crypto.scryptSync(password, salt, 64).toString('hex');
-module.exports = { pool, query, initDb, hashPassword };
+module.exports = { pool, query, transaction, initDb, hashPassword };
