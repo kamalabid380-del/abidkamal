@@ -1727,3 +1727,9 @@ main > article.max-w-3xl {
         font-size: 23px;
     }
 }
+.inner-wrapover{
+   width:95%;
+   position:realtive;
+   margin: 0 auto;
+   z-index:999;
+}
