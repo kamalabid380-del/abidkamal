@@ -116,6 +116,20 @@ router.get('/admin/', async (req, res) => {
   }
 });
 
+router.post('/admin/messages/:id/delete/', async (req, res) => {
+  try {
+    await ensureTables();
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id <= 0) {
+      return res.status(400).send('Invalid message ID.');
+    }
+    await pool.query('DELETE FROM contact_messages WHERE id = $1', [id]);
+    res.redirect('/admin/');
+  } catch (error) {
+    console.error('Contact message delete error:', error.message);
+    res.status(500).send('Contact message could not be deleted.');
+  }
+});
 
 router.post('/admin/projects/new/', async (req, res) => {
   try {
