@@ -32,6 +32,7 @@
     <div class="admin-card">Projects<strong>{{ stats.projects }}</strong></div>
     <div class="admin-card">Blog posts<strong>{{ stats.posts }}</strong></div>
     <div class="admin-card">Visits · last 30 days<strong>{{ stats.visits }}</strong></div>
+    <div class="admin-card">Contact messages<strong>{{ stats.messages }}</strong></div>
   </div>
   <div class="admin-panel">
     <h2 style="font-size:1.2rem;font-weight:700">Website visits · last 7 days</h2>
@@ -55,6 +56,16 @@
       <div><button class="admin-btn" type="submit">Save profile</button></div>
     </form>
     <p class="admin-muted" style="font-size:.8rem;margin-top:.8rem">Image URL is supported in this first setup; direct image-file uploads need a persistent image-storage service.</p>
+  </div>
+  <div class="admin-panel">
+    <h2 style="font-size:1.2rem;font-weight:700;margin-bottom:1rem">Contact Messages ({{ messages.length }})</h2>
+    <div style="overflow:auto"><table class="admin-table"><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Project Details</th><th>Received</th></tr></thead><tbody>
+    {% for item in messages %}
+      <tr><td>{{ item.name }}</td><td><a href="mailto:{{ item.email }}" style="text-decoration:underline">{{ item.email }}</a></td><td>{{ item.phone or '—' }}</td><td style="white-space:pre-wrap;min-width:260px">{{ item.message }}</td><td>{{ item.created_at }}</td></tr>
+    {% else %}
+      <tr><td colspan="5">No contact messages received yet.</td></tr>
+    {% endfor %}
+    </tbody></table></div>
   </div>
   <div class="admin-panel">
     <h2 style="font-size:1.2rem;font-weight:700;margin-bottom:1rem">Registered users</h2>
