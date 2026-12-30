@@ -54,7 +54,17 @@
       <label>Contact<input name="contact" value="{{ profile.contact }}"></label>
       <label>Profile image URL<input name="image_url" type="url" value="{{ profile.image_url }}" placeholder="https://..."></label>
       <label style="grid-column:1/-1">Bio<textarea name="bio">{{ profile.bio }}</textarea></label>
-      <div><button class="admin-btn" type="submit">Save profile</button></div>
+      <div style="grid-column:1/-1;border-top:1px solid #293449;padding-top:1rem;margin-top:.5rem">
+        <h3 style="font-size:1.05rem;font-weight:700;margin-bottom:.8rem">Footer Social Links</h3>
+        <p class="admin-muted" style="font-size:.8rem;margin-bottom:.8rem">Har platform ke samne apna profile URL paste karein. Khali field ka link footer mein hide rahega.</p>
+      </div>
+      <label>LinkedIn URL<input name="linkedin_url" type="url" value="{{ profile.linkedin_url }}" placeholder="https://www.linkedin.com/in/..."></label>
+      <label>Facebook URL<input name="facebook_url" type="url" value="{{ profile.facebook_url }}" placeholder="https://www.facebook.com/..."></label>
+      <label>YouTube URL<input name="youtube_url" type="url" value="{{ profile.youtube_url }}" placeholder="https://www.youtube.com/..."></label>
+      <label>Instagram URL<input name="instagram_url" type="url" value="{{ profile.instagram_url }}" placeholder="https://www.instagram.com/..."></label>
+      <label>Pinterest URL<input name="pinterest_url" type="url" value="{{ profile.pinterest_url }}" placeholder="https://www.pinterest.com/..."></label>
+      <label>X / Twitter URL<input name="x_url" type="url" value="{{ profile.x_url }}" placeholder="https://x.com/..."></label>
+      <div style="grid-column:1/-1"><button class="admin-btn" type="submit">Save profile & social links</button></div>
     </form>
     <p class="admin-muted" style="font-size:.8rem;margin-top:.8rem">Image URL is supported in this first setup; direct image-file uploads need a persistent image-storage service.</p>
   </div>
