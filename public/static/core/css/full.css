@@ -1749,7 +1749,7 @@ section.max-w-5xl.mx-auto.px-4.sm\:px-6.pt-12.sm\:pt-20.pb-20.sm\:pb-24 {
 }
 .relative.w-64.h-64.sm\:w-80.sm\:h-80.rounded-3xl.border.border-white\/10.overflow-hidden.shadow-2xl {
     width: 50%;
-    height: 50%;
+    height: auto;
     object-fit: cover;
     object-position: center;
     transform: scaleX(-1);
