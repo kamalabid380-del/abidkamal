@@ -11,15 +11,15 @@ app.use(express.static(path.join(__dirname, 'public')));
 app.use(auth);
 app.use(admin.router);
 
-// Load footer social links from the admin-managed profile settings.
+// Load footer social links dynamically from the admin-managed database table.
 app.use(async (req, res, next) => {
   try {
     await admin.ensureTables();
-    const result = await admin.pool.query('SELECT linkedin_url, facebook_url, youtube_url, instagram_url, pinterest_url, x_url FROM site_profile WHERE id=1');
-    res.locals.footerProfile = result.rows[0] || {};
+    const result = await admin.pool.query('SELECT platform, url FROM footer_social_links ORDER BY sort_order, platform');
+    res.locals.footerSocialLinks = result.rows;
   } catch (error) {
     console.error('Footer social links load error:', error.message);
-    res.locals.footerProfile = {};
+    res.locals.footerSocialLinks = [];
   }
   next();
 });
