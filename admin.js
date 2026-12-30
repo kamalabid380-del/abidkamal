@@ -98,6 +98,7 @@ router.get('/admin/', async (req, res) => {
     res.render('admin.html', {
       user: res.locals.user,
       users: users.rows,
+      messages: messages.rows,
       stats: {
         users: users.rowCount,
         projects: projects.rows[0].count,
