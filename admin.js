@@ -1,0 +1,117 @@
+const express = require('express');
+const { Pool } = require('pg');
+const router = express.Router();
+const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
+
+async function ensureTables() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS site_visits (
+      id BIGSERIAL PRIMARY KEY,
+      path TEXT NOT NULL,
+      visited_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS site_profile (
+      id INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+      display_name TEXT NOT NULL DEFAULT 'Abid Kamal',
+      email TEXT NOT NULL DEFAULT '',
+      contact TEXT NOT NULL DEFAULT '',
+      bio TEXT NOT NULL DEFAULT '',
+      image_url TEXT NOT NULL DEFAULT ''
+    )
+  `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS portfolio_projects (
+      id BIGSERIAL PRIMARY KEY,
+      title TEXT NOT NULL,
+      slug TEXT NOT NULL UNIQUE,
+      description TEXT NOT NULL DEFAULT '',
+      image_url TEXT NOT NULL DEFAULT '',
+      skills TEXT NOT NULL DEFAULT '',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS portfolio_posts (
+      id BIGSERIAL PRIMARY KEY,
+      title TEXT NOT NULL,
+      slug TEXT NOT NULL UNIQUE,
+      content TEXT NOT NULL DEFAULT '',
+      project_id BIGINT UNIQUE REFERENCES portfolio_projects(id) ON DELETE SET NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS email TEXT');
+  await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS contact TEXT');
+  await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW()');
+  await pool.query("INSERT INTO site_profile (id) VALUES (1) ON CONFLICT (id) DO NOTHING");
+}
+
+function requireAdmin(req, res, next) {
+  if (String(res.locals.user || '').toLowerCase() !== 'abid125') {
+    return res.status(403).send('Admin access only.');
+  }
+  next();
+}
+
+router.use('/admin', requireAdmin);
+
+router.get('/admin/', async (req, res) => {
+  try {
+    await ensureTables();
+    const [users, projects, posts, visits, messages] = await Promise.all([
+      pool.query('SELECT id, username, email, contact, created_at FROM users ORDER BY created_at DESC NULLS LAST'),
+      pool.query('SELECT COUNT(*)::int AS count FROM portfolio_projects'),
+      pool.query('SELECT COUNT(*)::int AS count FROM portfolio_posts'),
+      pool.query("SELECT COUNT(*)::int AS count FROM site_visits WHERE visited_at >= NOW() - INTERVAL '30 days'"),
+      pool.query("SELECT to_regclass('public.contact_messages') AS table_name")
+    ]);
+    const daily = await pool.query(`
+      SELECT TO_CHAR(day, 'Mon DD') AS day,
+             COALESCE(v.count, 0)::int AS visits
+      FROM generate_series(CURRENT_DATE - INTERVAL '6 days', CURRENT_DATE, INTERVAL '1 day') AS day
+      LEFT JOIN (
+        SELECT DATE(visited_at) AS visit_day, COUNT(*) AS count
+        FROM site_visits WHERE visited_at >= CURRENT_DATE - INTERVAL '6 days'
+        GROUP BY DATE(visited_at)
+      ) v ON v.visit_day = DATE(day)
+      ORDER BY day
+    `);
+    const profile = await pool.query('SELECT * FROM site_profile WHERE id = 1');
+    res.render('admin.html', {
+      user: res.locals.user,
+      users: users.rows,
+      stats: {
+        users: users.rowCount,
+        projects: projects.rows[0].count,
+        posts: posts.rows[0].count,
+        visits: visits.rows[0].count,
+        messages: 0
+      },
+      daily: daily.rows,
+      profile: profile.rows[0] || {}
+    });
+  } catch (error) {
+    console.error('Admin dashboard error:', error.message);
+    res.status(500).send('Admin dashboard could not load. Check the database connection.');
+  }
+});
+
+router.post('/admin/profile/', async (req, res) => {
+  try {
+    await ensureTables();
+    const { display_name, email, contact, bio, image_url } = req.body;
+    await pool.query(`
+      UPDATE site_profile
+      SET display_name=$1, email=$2, contact=$3, bio=$4, image_url=$5
+      WHERE id=1
+    `, [display_name || '', email || '', contact || '', bio || '', image_url || '']);
+    res.redirect('/admin/');
+  } catch (error) {
+    console.error('Profile update error:', error.message);
+    res.status(500).send('Profile update failed.');
+  }
+});
+
+module.exports = { router, pool, ensureTables };
