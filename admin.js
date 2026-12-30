@@ -51,6 +51,15 @@ async function ensureTables() {
   await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS contact TEXT');
   await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW()');
   await pool.query(`
+    CREATE TABLE IF NOT EXISTS footer_social_links (
+      id BIGSERIAL PRIMARY KEY,
+      platform TEXT NOT NULL UNIQUE,
+      url TEXT NOT NULL,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await pool.query(`
     CREATE TABLE IF NOT EXISTS contact_messages (
       id BIGSERIAL PRIMARY KEY,
       name TEXT NOT NULL,
@@ -81,13 +90,14 @@ router.use('/admin', requireAdmin);
 router.get('/admin/', async (req, res) => {
   try {
     await ensureTables();
-    const [users, projects, posts, visits, messages, projectList] = await Promise.all([
+    const [users, projects, posts, visits, messages, projectList, socialLinks] = await Promise.all([
       pool.query('SELECT id, username, email, contact, created_at FROM users ORDER BY created_at DESC NULLS LAST'),
       pool.query('SELECT COUNT(*)::int AS count FROM portfolio_projects'),
       pool.query('SELECT COUNT(*)::int AS count FROM portfolio_posts'),
       pool.query("SELECT COUNT(*)::int AS count FROM site_visits WHERE visited_at >= NOW() - INTERVAL '30 days'"),
       pool.query('SELECT id, name, email, phone, message, created_at FROM contact_messages ORDER BY created_at DESC'),
-      pool.query('SELECT id, title, slug, description, image_url, skills, created_at FROM portfolio_projects ORDER BY created_at DESC')
+      pool.query('SELECT id, title, slug, description, image_url, skills, created_at FROM portfolio_projects ORDER BY created_at DESC'),
+      pool.query('SELECT id, platform, url FROM footer_social_links ORDER BY sort_order, platform')
     ]);
     const daily = await pool.query(`
       SELECT TO_CHAR(day, 'Mon DD') AS day,
@@ -114,7 +124,8 @@ router.get('/admin/', async (req, res) => {
       },
       daily: daily.rows,
       profile: profile.rows[0] || {},
-      projectList: projectList.rows
+      projectList: projectList.rows,
+      socialLinks: socialLinks.rows
     });
   } catch (error) {
     console.error('Admin dashboard error:', error.message);
@@ -166,21 +177,50 @@ router.post('/admin/projects/new/', async (req, res) => {
   }
 });
 
+
+router.post('/admin/footer-social/add/', async (req, res) => {
+  try {
+    await ensureTables();
+    const platform = String(req.body.platform || '').trim().toLowerCase();
+    const url = String(req.body.url || '').trim();
+    const allowed = ['linkedin','facebook','instagram','pinterest','youtube','x','tiktok','github','behance','dribbble'];
+    if (!allowed.includes(platform)) return res.status(400).send('Unsupported social platform.');
+    let parsed;
+    try { parsed = new URL(url); } catch (_) { return res.status(400).send('Please enter a valid URL.'); }
+    if (!['http:', 'https:'].includes(parsed.protocol)) return res.status(400).send('Only HTTP and HTTPS links are allowed.');
+    await pool.query(
+      'INSERT INTO footer_social_links (platform, url, sort_order) VALUES ($1,$2,$3) ON CONFLICT (platform) DO UPDATE SET url=EXCLUDED.url',
+      [platform, parsed.toString(), allowed.indexOf(platform)]
+    );
+    res.redirect('/admin/');
+  } catch (error) {
+    console.error('Footer social save error:', error.message);
+    res.status(500).send('Social link could not be saved.');
+  }
+});
+
+router.post('/admin/footer-social/:id/delete/', async (req, res) => {
+  try {
+    await ensureTables();
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).send('Invalid social link ID.');
+    await pool.query('DELETE FROM footer_social_links WHERE id=$1', [id]);
+    res.redirect('/admin/');
+  } catch (error) {
+    console.error('Footer social delete error:', error.message);
+    res.status(500).send('Social link could not be deleted.');
+  }
+});
+
 router.post('/admin/profile/', async (req, res) => {
   try {
     await ensureTables();
     const { display_name, email, contact, bio, image_url } = req.body;
     await pool.query(`
       UPDATE site_profile
-      SET display_name=$1, email=$2, contact=$3, bio=$4, image_url=$5,
-          linkedin_url=$6, facebook_url=$7, youtube_url=$8,
-          instagram_url=$9, pinterest_url=$10, x_url=$11
+      SET display_name=$1, email=$2, contact=$3, bio=$4, image_url=$5
       WHERE id=1
-    `, [
-      display_name || '', email || '', contact || '', bio || '', image_url || '',
-      req.body.linkedin_url || '', req.body.facebook_url || '', req.body.youtube_url || '',
-      req.body.instagram_url || '', req.body.pinterest_url || '', req.body.x_url || ''
-    ]);
+    `, [display_name || '', email || '', contact || '', bio || '', image_url || '']);
     res.redirect('/admin/');
   } catch (error) {
     console.error('Profile update error:', error.message);
