@@ -32,6 +32,11 @@ async function ensureTables() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `);
+  // Keep older database tables compatible with the current admin dashboard.
+  await pool.query("ALTER TABLE portfolio_projects ADD COLUMN IF NOT EXISTS description TEXT NOT NULL DEFAULT ''");
+  await pool.query("ALTER TABLE portfolio_projects ADD COLUMN IF NOT EXISTS image_url TEXT NOT NULL DEFAULT ''");
+  await pool.query("ALTER TABLE portfolio_projects ADD COLUMN IF NOT EXISTS skills TEXT NOT NULL DEFAULT ''");
+  await pool.query('ALTER TABLE portfolio_projects ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()');
   await pool.query(`
     CREATE TABLE IF NOT EXISTS portfolio_posts (
       id BIGSERIAL PRIMARY KEY,
