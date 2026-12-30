@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard | Abid Kamal{% endblock %}
+{% block head %}
+<style>
+.admin-wrap{max-width:1180px;margin:3rem auto;padding:0 1rem;color:#fff}
+.admin-wrap h1{font-size:2rem;font-weight:700}
+.admin-muted{color:#9ca3af}
+.admin-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1rem;margin:1.5rem 0}
+.admin-card{background:#111827;border:1px solid #293449;border-radius:14px;padding:1.2rem}
+.admin-card strong{display:block;font-size:1.8rem;margin-top:.4rem}
+.admin-panel{background:#111827;border:1px solid #293449;border-radius:14px;padding:1.2rem;margin:1.2rem 0;overflow:auto}
+.admin-table{width:100%;border-collapse:collapse;min-width:620px}
+.admin-table th,.admin-table td{text-align:left;padding:.75rem;border-bottom:1px solid #293449;font-size:.9rem}
+.admin-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.8rem}
+.admin-form label{display:block;color:#cbd5e1;font-size:.9rem}
+.admin-form input,.admin-form textarea{width:100%;margin-top:.35rem;padding:.7rem;border-radius:8px;border:1px solid #334155;background:#0b1220;color:#fff}
+.admin-form textarea{min-height:100px}
+.admin-btn{background:#2563eb;color:#fff;padding:.75rem 1rem;border:0;border-radius:8px;cursor:pointer}
+.admin-bars{display:flex;align-items:end;gap:.7rem;height:160px;padding-top:1rem}
+.admin-bar{flex:1;min-width:12px;background:linear-gradient(#60a5fa,#7c3aed);border-radius:6px 6px 0 0;position:relative}
+.admin-bar span{position:absolute;bottom:-25px;left:50%;transform:translateX(-50%);font-size:.7rem;color:#9ca3af;white-space:nowrap}
+@media(max-width:600px){.admin-wrap{margin:2rem auto}.admin-panel{padding:.8rem}}
+</style>
+{% endblock %}
+{% block content %}
+<section class="admin-wrap">
+  <p class="admin-muted">WEBSITE MANAGEMENT</p>
+  <h1>Admin Dashboard</h1>
+  <p class="admin-muted">Welcome, {{ user }} · <a href="/" style="text-decoration:underline">View website</a></p>
+  <div class="admin-grid">
+    <div class="admin-card">Registered users<strong>{{ stats.users }}</strong></div>
+    <div class="admin-card">Projects<strong>{{ stats.projects }}</strong></div>
+    <div class="admin-card">Blog posts<strong>{{ stats.posts }}</strong></div>
+    <div class="admin-card">Visits · last 30 days<strong>{{ stats.visits }}</strong></div>
+  </div>
+  <div class="admin-panel">
+    <h2 style="font-size:1.2rem;font-weight:700">Website visits · last 7 days</h2>
+    {% set max_visits = 1 %}
+    {% for item in daily %}{% if item.visits > max_visits %}{% set max_visits = item.visits %}{% endif %}{% endfor %}
+    <div class="admin-bars">
+      {% for item in daily %}
+      <div class="admin-bar" style="height:{{ (item.visits / max_visits * 135)|int }}px" title="{{ item.visits }} visits"><span>{{ item.day }}</span></div>
+      {% endfor %}
+    </div>
+    <p class="admin-muted" style="margin-top:2rem;font-size:.8rem">Visitor tracking starts after this dashboard update is deployed.</p>
+  </div>
+  <div class="admin-panel">
+    <h2 style="font-size:1.2rem;font-weight:700;margin-bottom:1rem">Profile settings</h2>
+    <form class="admin-form" method="post" action="/admin/profile/">
+      <label>Name<input name="display_name" value="{{ profile.display_name }}" required></label>
+      <label>Email<input name="email" type="email" value="{{ profile.email }}"></label>
+      <label>Contact<input name="contact" value="{{ profile.contact }}"></label>
+      <label>Profile image URL<input name="image_url" type="url" value="{{ profile.image_url }}" placeholder="https://..."></label>
+      <label style="grid-column:1/-1">Bio<textarea name="bio">{{ profile.bio }}</textarea></label>
+      <div><button class="admin-btn" type="submit">Save profile</button></div>
+    </form>
+    <p class="admin-muted" style="font-size:.8rem;margin-top:.8rem">Image URL is supported in this first setup; direct image-file uploads need a persistent image-storage service.</p>
+  </div>
+  <div class="admin-panel">
+    <h2 style="font-size:1.2rem;font-weight:700;margin-bottom:1rem">Registered users</h2>
+    <div style="overflow:auto"><table class="admin-table"><thead><tr><th>Username</th><th>Email</th><th>Contact</th><th>Registered</th><th>Access</th></tr></thead><tbody>
+    {% for item in users %}
+      <tr><td>{{ item.username }}</td><td>{{ item.email or '—' }}</td><td>{{ item.contact or '—' }}</td><td>{{ item.created_at or '—' }}</td><td>{% if item.username|lower == 'abid125' %}Admin{% else %}User{% endif %}</td></tr>
+    {% else %}
+      <tr><td colspan="5">No registered users found.</td></tr>
+    {% endfor %}
+    </tbody></table></div>
+  </div>
+  <div class="admin-panel">
+    <h2 style="font-size:1.2rem;font-weight:700">Projects & Blogs</h2>
+    <p class="admin-muted">Project and blog database management forms are the next implementation stage. Existing public work and blog lists remain unchanged for now.</p>
+  </div>
+</section>
+{% endblock %}
