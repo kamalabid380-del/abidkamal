@@ -50,6 +50,16 @@ async function ensureTables() {
   await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS email TEXT');
   await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS contact TEXT');
   await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW()');
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS contact_messages (
+      id BIGSERIAL PRIMARY KEY,
+      name TEXT NOT NULL,
+      email TEXT NOT NULL,
+      phone TEXT,
+      message TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
   await pool.query("INSERT INTO site_profile (id) VALUES (1) ON CONFLICT (id) DO NOTHING");
 }
 
@@ -70,7 +80,7 @@ router.get('/admin/', async (req, res) => {
       pool.query('SELECT COUNT(*)::int AS count FROM portfolio_projects'),
       pool.query('SELECT COUNT(*)::int AS count FROM portfolio_posts'),
       pool.query("SELECT COUNT(*)::int AS count FROM site_visits WHERE visited_at >= NOW() - INTERVAL '30 days'"),
-      pool.query("SELECT to_regclass('public.contact_messages') AS table_name"),
+      pool.query('SELECT id, name, email, phone, message, created_at FROM contact_messages ORDER BY created_at DESC'),
       pool.query('SELECT id, title, slug, description, image_url, skills, created_at FROM portfolio_projects ORDER BY created_at DESC')
     ]);
     const daily = await pool.query(`
@@ -93,7 +103,7 @@ router.get('/admin/', async (req, res) => {
         projects: projects.rows[0].count,
         posts: posts.rows[0].count,
         visits: visits.rows[0].count,
-        messages: 0
+        messages: messages.rowCount
       },
       daily: daily.rows,
       profile: profile.rows[0] || {},
