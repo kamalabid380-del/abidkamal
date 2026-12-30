@@ -54,19 +54,33 @@
       <label>Contact<input name="contact" value="{{ profile.contact }}"></label>
       <label>Profile image URL<input name="image_url" type="url" value="{{ profile.image_url }}" placeholder="https://..."></label>
       <label style="grid-column:1/-1">Bio<textarea name="bio">{{ profile.bio }}</textarea></label>
-      <div style="grid-column:1/-1;border-top:1px solid #293449;padding-top:1rem;margin-top:.5rem">
-        <h3 style="font-size:1.05rem;font-weight:700;margin-bottom:.8rem">Footer Social Links</h3>
-        <p class="admin-muted" style="font-size:.8rem;margin-bottom:.8rem">Har platform ke samne apna profile URL paste karein. Khali field ka link footer mein hide rahega.</p>
-      </div>
-      <label>LinkedIn URL<input name="linkedin_url" type="url" value="{{ profile.linkedin_url }}" placeholder="https://www.linkedin.com/in/..."></label>
-      <label>Facebook URL<input name="facebook_url" type="url" value="{{ profile.facebook_url }}" placeholder="https://www.facebook.com/..."></label>
-      <label>YouTube URL<input name="youtube_url" type="url" value="{{ profile.youtube_url }}" placeholder="https://www.youtube.com/..."></label>
-      <label>Instagram URL<input name="instagram_url" type="url" value="{{ profile.instagram_url }}" placeholder="https://www.instagram.com/..."></label>
-      <label>Pinterest URL<input name="pinterest_url" type="url" value="{{ profile.pinterest_url }}" placeholder="https://www.pinterest.com/..."></label>
-      <label>X / Twitter URL<input name="x_url" type="url" value="{{ profile.x_url }}" placeholder="https://x.com/..."></label>
-      <div style="grid-column:1/-1"><button class="admin-btn" type="submit">Save profile & social links</button></div>
+      <div style="grid-column:1/-1"><button class="admin-btn" type="submit">Save profile</button></div>
     </form>
     <p class="admin-muted" style="font-size:.8rem;margin-top:.8rem">Image URL is supported in this first setup; direct image-file uploads need a persistent image-storage service.</p>
+  </div>
+
+  <div class="admin-panel">
+    <h2 style="font-size:1.2rem;font-weight:700;margin-bottom:.5rem">Footer Social Links</h2>
+    <p class="admin-muted" style="font-size:.85rem;margin-bottom:1rem">Yahan se social platforms add, update aur delete karein. Save karte hi footer database se links load karega.</p>
+    <form class="admin-form" method="post" action="/admin/footer-social/add/">
+      <label>Platform
+        <select name="platform" required style="width:100%;margin-top:.35rem;padding:.7rem;border-radius:8px;border:1px solid #334155;background:#0b1220;color:#fff">
+          <option value="">Choose platform</option>
+          <option value="linkedin">LinkedIn</option><option value="facebook">Facebook</option>
+          <option value="instagram">Instagram</option><option value="pinterest">Pinterest</option>
+          <option value="youtube">YouTube</option><option value="x">X / Twitter</option>
+          <option value="tiktok">TikTok</option><option value="github">GitHub</option>
+          <option value="behance">Behance</option><option value="dribbble">Dribbble</option>
+        </select>
+      </label>
+      <label>Profile URL<input name="url" type="url" required placeholder="https://..."></label>
+      <div style="align-self:end"><button class="admin-btn" type="submit">Add / Update Link</button></div>
+    </form>
+    <div style="overflow:auto;margin-top:1.2rem"><table class="admin-table"><thead><tr><th>Platform</th><th>URL</th><th>Action</th></tr></thead><tbody>
+    {% for item in socialLinks %}
+      <tr><td style="text-transform:capitalize">{{ item.platform }}</td><td><a href="{{ item.url }}" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;overflow-wrap:anywhere">{{ item.url }}</a></td><td><form method="post" action="/admin/footer-social/{{ item.id }}/delete/" onsubmit="return confirm('Delete this footer social link?')"><button class="admin-delete-btn" type="submit">DELETE</button></form></td></tr>
+    {% else %}<tr><td colspan="3">No social links added yet.</td></tr>{% endfor %}
+    </tbody></table></div>
   </div>
   <div class="admin-panel">
     <h2 style="font-size:1.2rem;font-weight:700;margin-bottom:1rem">Contact Messages ({{ messages.length }})</h2>
