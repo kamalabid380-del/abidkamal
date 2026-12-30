@@ -44,7 +44,7 @@
         <span class="sr-only">Menu</span>
       </button>
 
-<nav id="primary-nav" class="primary-nav" aria-label="Main navigation"><ul><li><a href="/work/">WORK</a></li><li><a href="/contact/">CONTACT</a></li><li><a href="/blogs/">BLOGS</a></li></ul></nav>
+<nav id="primary-nav" class="primary-nav" aria-label="Main navigation"><ul><li><a href="/work/">WORK</a></li><li><a href="/contact/">CONTACT</a></li><li><a href="/blogs/">BLOGS</a></li>{% if not user %}<li><a href="/register/">Register</a></li>{% endif %}</ul></nav>
 </div></header>
 <script>
     (function () {
