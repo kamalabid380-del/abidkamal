@@ -60,12 +60,13 @@ router.use('/admin', requireAdmin);
 router.get('/admin/', async (req, res) => {
   try {
     await ensureTables();
-    const [users, projects, posts, visits, messages] = await Promise.all([
+    const [users, projects, posts, visits, messages, projectList] = await Promise.all([
       pool.query('SELECT id, username, email, contact, created_at FROM users ORDER BY created_at DESC NULLS LAST'),
       pool.query('SELECT COUNT(*)::int AS count FROM portfolio_projects'),
       pool.query('SELECT COUNT(*)::int AS count FROM portfolio_posts'),
       pool.query("SELECT COUNT(*)::int AS count FROM site_visits WHERE visited_at >= NOW() - INTERVAL '30 days'"),
-      pool.query("SELECT to_regclass('public.contact_messages') AS table_name")
+      pool.query("SELECT to_regclass('public.contact_messages') AS table_name"),
+      pool.query('SELECT id, title, slug, description, image_url, skills, created_at FROM portfolio_projects ORDER BY created_at DESC')
     ]);
     const daily = await pool.query(`
       SELECT TO_CHAR(day, 'Mon DD') AS day,
@@ -90,11 +91,42 @@ router.get('/admin/', async (req, res) => {
         messages: 0
       },
       daily: daily.rows,
-      profile: profile.rows[0] || {}
+      profile: profile.rows[0] || {},
+      projectList: projectList.rows
     });
   } catch (error) {
     console.error('Admin dashboard error:', error.message);
     res.status(500).send('Admin dashboard could not load. Check the database connection.');
+  }
+});
+
+
+router.post('/admin/projects/new/', async (req, res) => {
+  try {
+    await ensureTables();
+    const title = String(req.body.title || '').trim();
+    const description = String(req.body.description || '').trim();
+    const imageUrl = String(req.body.image_url || '').trim();
+    const skills = String(req.body.skills || '').trim();
+    if (!title) return res.status(400).send('Project title is required.');
+    const baseSlug = title.toLowerCase().normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'project';
+    let slug = baseSlug;
+    let suffix = 2;
+    while ((await pool.query('SELECT 1 FROM portfolio_projects WHERE slug=$1', [slug])).rowCount) {
+      slug = baseSlug + '-' + suffix++;
+    }
+    const saved = await pool.query(
+      'INSERT INTO portfolio_projects (title, slug, description, image_url, skills) VALUES ($1,$2,$3,$4,$5) RETURNING id',
+      [title, slug, description, imageUrl, skills]
+    );
+    await pool.query(
+      'INSERT INTO portfolio_posts (title, slug, content, project_id) VALUES ($1,$2,$3,$4) ON CONFLICT (slug) DO UPDATE SET title=EXCLUDED.title, content=EXCLUDED.content, project_id=EXCLUDED.project_id',
+      [title, slug, description, saved.rows[0].id]
+    );
+    res.redirect('/admin/');
+  } catch (error) {
+    console.error('Project create error:', error.message);
+    res.status(500).send('Project could not be saved.');
   }
 });
 
