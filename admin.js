@@ -60,6 +60,12 @@ async function ensureTables() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `);
+  await pool.query("ALTER TABLE site_profile ADD COLUMN IF NOT EXISTS linkedin_url TEXT NOT NULL DEFAULT 'https://www.linkedin.com/in/abid-kamal-080924447/'");
+  await pool.query("ALTER TABLE site_profile ADD COLUMN IF NOT EXISTS facebook_url TEXT NOT NULL DEFAULT 'https://www.facebook.com/profile.php?id=61596157397625'");
+  await pool.query("ALTER TABLE site_profile ADD COLUMN IF NOT EXISTS youtube_url TEXT NOT NULL DEFAULT 'https://www.youtube.com/channel/UCUEzdClmBR6afj2BpVKgv5A'");
+  await pool.query("ALTER TABLE site_profile ADD COLUMN IF NOT EXISTS instagram_url TEXT NOT NULL DEFAULT 'https://www.instagram.com/abidkamal.socialmediamarketing/'");
+  await pool.query("ALTER TABLE site_profile ADD COLUMN IF NOT EXISTS pinterest_url TEXT NOT NULL DEFAULT 'https://www.pinterest.com/kamalabid380/'");
+  await pool.query("ALTER TABLE site_profile ADD COLUMN IF NOT EXISTS x_url TEXT NOT NULL DEFAULT 'https://x.com/AbidKamalKm1'");
   await pool.query("INSERT INTO site_profile (id) VALUES (1) ON CONFLICT (id) DO NOTHING");
 }
 
@@ -166,9 +172,15 @@ router.post('/admin/profile/', async (req, res) => {
     const { display_name, email, contact, bio, image_url } = req.body;
     await pool.query(`
       UPDATE site_profile
-      SET display_name=$1, email=$2, contact=$3, bio=$4, image_url=$5
+      SET display_name=$1, email=$2, contact=$3, bio=$4, image_url=$5,
+          linkedin_url=$6, facebook_url=$7, youtube_url=$8,
+          instagram_url=$9, pinterest_url=$10, x_url=$11
       WHERE id=1
-    `, [display_name || '', email || '', contact || '', bio || '', image_url || '']);
+    `, [
+      display_name || '', email || '', contact || '', bio || '', image_url || '',
+      req.body.linkedin_url || '', req.body.facebook_url || '', req.body.youtube_url || '',
+      req.body.instagram_url || '', req.body.pinterest_url || '', req.body.x_url || ''
+    ]);
     res.redirect('/admin/');
   } catch (error) {
     console.error('Profile update error:', error.message);
