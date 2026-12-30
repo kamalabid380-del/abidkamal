@@ -16,6 +16,7 @@
 .admin-form input,.admin-form textarea{width:100%;margin-top:.35rem;padding:.7rem;border-radius:8px;border:1px solid #334155;background:#0b1220;color:#fff}
 .admin-form textarea{min-height:100px}
 .admin-btn{background:#2563eb;color:#fff;padding:.75rem 1rem;border:0;border-radius:8px;cursor:pointer}
+.admin-delete-btn{background:#991b1b;color:#fff;padding:.5rem .75rem;border:0;border-radius:7px;cursor:pointer;font-size:.8rem}
 .admin-bars{display:flex;align-items:end;gap:.7rem;height:160px;padding-top:1rem}
 .admin-bar{flex:1;min-width:12px;background:linear-gradient(#60a5fa,#7c3aed);border-radius:6px 6px 0 0;position:relative}
 .admin-bar span{position:absolute;bottom:-25px;left:50%;transform:translateX(-50%);font-size:.7rem;color:#9ca3af;white-space:nowrap}
@@ -59,11 +60,22 @@
   </div>
   <div class="admin-panel">
     <h2 style="font-size:1.2rem;font-weight:700;margin-bottom:1rem">Contact Messages ({{ messages.length }})</h2>
-    <div style="overflow:auto"><table class="admin-table"><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Project Details</th><th>Received</th></tr></thead><tbody>
+    <div style="overflow:auto"><table class="admin-table"><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Project Details</th><th>Received</th><th>Action</th></tr></thead><tbody>
     {% for item in messages %}
-      <tr><td>{{ item.name }}</td><td><a href="mailto:{{ item.email }}" style="text-decoration:underline">{{ item.email }}</a></td><td>{{ item.phone or '—' }}</td><td style="white-space:pre-wrap;min-width:260px">{{ item.message }}</td><td>{{ item.created_at }}</td></tr>
+      <tr>
+        <td>{{ item.name }}</td>
+        <td><a href="mailto:{{ item.email }}" style="text-decoration:underline">{{ item.email }}</a></td>
+        <td>{{ item.phone or '—' }}</td>
+        <td style="white-space:pre-wrap;min-width:260px">{{ item.message }}</td>
+        <td>{{ item.created_at }}</td>
+        <td>
+          <form method="post" action="/admin/messages/{{ item.id }}/delete/" onsubmit="return confirm('Are you sure you want to permanently delete this message?')">
+            <button class="admin-delete-btn" type="submit">DELETE</button>
+          </form>
+        </td>
+      </tr>
     {% else %}
-      <tr><td colspan="5">No contact messages received yet.</td></tr>
+      <tr><td colspan="6">No contact messages received yet.</td></tr>
     {% endfor %}
     </tbody></table></div>
   </div>
