@@ -11,6 +11,19 @@ app.use(express.static(path.join(__dirname, 'public')));
 app.use(auth);
 app.use(admin.router);
 
+// Load footer social links from the admin-managed profile settings.
+app.use(async (req, res, next) => {
+  try {
+    await admin.ensureTables();
+    const result = await admin.pool.query('SELECT linkedin_url, facebook_url, youtube_url, instagram_url, pinterest_url, x_url FROM site_profile WHERE id=1');
+    res.locals.footerProfile = result.rows[0] || {};
+  } catch (error) {
+    console.error('Footer social links load error:', error.message);
+    res.locals.footerProfile = {};
+  }
+  next();
+});
+
 // Count public page visits for the analytics dashboard.
 app.use((req, res, next) => {
   if (req.method === 'GET' && !req.path.startsWith('/admin') &&
