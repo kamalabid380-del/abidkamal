@@ -44,9 +44,15 @@ async function ensureTable() {
           username TEXT NOT NULL,
           salt TEXT NOT NULL,
           password_hash TEXT NOT NULL,
+          email TEXT,
+          contact TEXT,
           created_at TIMESTAMPTZ DEFAULT NOW()
         )
       `);
+
+      await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS email TEXT');
+      await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS contact TEXT');
+      await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW()');
 
       await pool.query(`
         CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower_idx
@@ -90,6 +96,8 @@ router.get('/register/', (req, res) =>
 router.post('/register/', async (req, res) => {
   const name = String(req.body.username || '').trim();
   const password = String(req.body.password || '');
+  const email = String(req.body.email || '').trim();
+  const contact = String(req.body.contact || '').trim();
 
   const fail = error =>
     res.status(400).render('auth.html', {
@@ -112,8 +120,8 @@ router.post('/register/', async (req, res) => {
     const passwordHash = hash(password, salt);
 
     await pool.query(
-      'INSERT INTO users (username, salt, password_hash) VALUES ($1, $2, $3)',
-      [name, salt, passwordHash]
+      'INSERT INTO users (username, salt, password_hash, email, contact) VALUES ($1, $2, $3, $4, $5)',
+      [name, salt, passwordHash, email || null, contact || null]
     );
 
     login(res, name);
