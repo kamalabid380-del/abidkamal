@@ -30,7 +30,7 @@ const cookie = (res, value, age) => {
 const login = (res, username) => {
   const value = Buffer.from(username).toString('hex');
   cookie(res, `${value}.${sign(value)}`, 604800);
-  res.redirect('/');
+  res.redirect(String(username).toLowerCase() === 'abid125' ? '/admin/' : '/');
 };
 
 let tableReady;
