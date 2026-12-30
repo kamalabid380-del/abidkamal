@@ -2,14 +2,41 @@ const express = require('express');
 const nunjucks = require('nunjucks');
 const path = require('path');
 const projects = require('./data/projects.json');
+const auth = require('./auth');
+const admin = require('./admin');
 
 const app = express();
 nunjucks.configure(path.join(__dirname, 'views'), { express: app, autoescape: true });
 app.use(express.static(path.join(__dirname, 'public')));
-app.use(require('./auth'));
+app.use(auth);
+app.use(admin.router);
+
+// Count public page visits for the analytics dashboard.
+app.use((req, res, next) => {
+  if (req.method === 'GET' && !req.path.startsWith('/admin') &&
+      !req.path.startsWith('/static') && !req.path.startsWith('/favicon')) {
+    admin.pool.query('INSERT INTO site_visits (path) VALUES ($1)', [req.path])
+      .catch(error => console.error('Visit tracking error:', error.message));
+  }
+  next();
+});
+
 app.get('/blogs/', (req, res) => res.render('blogs.html', { posts: require('./data/posts.json') }));
 
-app.get('/', (req, res) => res.render('home.html', { projects }));
+app.get('/', async (req, res) => {
+  let profile = {
+    display_name: 'Abid Kamal',
+    image_url: '/static/img/profile.jpg'
+  };
+  try {
+    await admin.ensureTables();
+    const result = await admin.pool.query('SELECT * FROM site_profile WHERE id=1');
+    if (result.rows[0]) profile = result.rows[0];
+  } catch (error) {
+    console.error('Profile load error:', error.message);
+  }
+  res.render('home.html', { projects, profile });
+});
 
 app.get('/work/', (req, res) => {
   const skill = req.query.skill;
