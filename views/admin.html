@@ -67,8 +67,25 @@
     </tbody></table></div>
   </div>
   <div class="admin-panel">
-    <h2 style="font-size:1.2rem;font-weight:700">Projects & Blogs</h2>
-    <p class="admin-muted">Project and blog database management forms are the next implementation stage. Existing public work and blog lists remain unchanged for now.</p>
+    <h2 style="font-size:1.2rem;font-weight:700;margin-bottom:1rem">Add New Project</h2>
+    <form class="admin-form" method="post" action="/admin/projects/new/">
+      <label>Project title<input name="title" required placeholder="Enter project title"></label>
+      <label>Category / Skills<input name="skills" placeholder="3D Logo Design or Social Media Marketing"></label>
+      <label style="grid-column:1/-1">Project image URL<input name="image_url" type="url" placeholder="Paste a publicly accessible image URL"></label>
+      <label style="grid-column:1/-1">Project description<textarea name="description" placeholder="Describe this project"></textarea></label>
+      <div><button class="admin-btn" type="submit">Save Project</button></div>
+    </form>
+    <p class="admin-muted" style="font-size:.8rem;margin-top:.8rem">Note: Is form mein filhal image URL save hota hai. Computer se direct picture upload abhi enabled nahi hai.</p>
+  </div>
+  <div class="admin-panel">
+    <h2 style="font-size:1.2rem;font-weight:700;margin-bottom:1rem">Saved Projects ({{ projectList.length }})</h2>
+    <div style="overflow:auto"><table class="admin-table"><thead><tr><th>Title</th><th>Category</th><th>Slug</th></tr></thead><tbody>
+    {% for item in projectList %}
+      <tr><td>{{ item.title }}</td><td>{{ item.skills or '—' }}</td><td>{{ item.slug }}</td></tr>
+    {% else %}
+      <tr><td colspan="3">No projects added yet.</td></tr>
+    {% endfor %}
+    </tbody></table></div>
   </div>
 </section>
 {% endblock %}
