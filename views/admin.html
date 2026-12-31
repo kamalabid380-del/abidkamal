@@ -136,5 +136,21 @@
     {% endfor %}
     </tbody></table></div>
   </div>
+  <div class="admin-panel">
+    <h2 style="font-size:1.2rem;font-weight:700;margin-bottom:1rem">Blog Posts ({{ blogList.length }})</h2>
+    <p class="admin-muted" style="font-size:.85rem;margin-bottom:1rem">Yahan se blog ka title aur description edit karein. Work project se linked blog edit karne par project ka title aur description bhi update honge; image Work project se hi aayegi.</p>
+    <div style="overflow:auto"><table class="admin-table"><thead><tr><th>Picture</th><th>Blog title</th><th>Content preview</th><th>Action</th></tr></thead><tbody>
+    {% for item in blogList %}
+      <tr>
+        <td>{% if item.image_url %}<img src="{{ item.image_url }}" alt="{{ item.title }}" style="width:100px;height:56px;object-fit:cover;border-radius:6px">{% else %}—{% endif %}</td>
+        <td>{{ item.title }}</td>
+        <td style="min-width:220px">{{ item.content | truncate(100) }}</td>
+        <td><a class="admin-btn" style="display:inline-block;text-decoration:none;padding:.5rem .75rem;font-size:.8rem" href="/admin/blogs/{{ item.id }}/edit/">EDIT BLOG</a></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="4">No blog posts available yet. Add a project first.</td></tr>
+    {% endfor %}
+    </tbody></table></div>
+  </div>
 </section>
 {% endblock %}
