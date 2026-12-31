@@ -38,11 +38,9 @@ app.get('/blogs/', async (req, res) => {
   try {
     await admin.ensureTables();
     const result = await admin.pool.query(`
-      SELECT p.id, p.title, p.slug, p.content AS body, p.created_at,
-             pr.slug AS project_slug, pr.image_url AS image
-      FROM portfolio_posts p
-      LEFT JOIN portfolio_projects pr ON pr.id = p.project_id
-      ORDER BY p.created_at DESC
+      SELECT id, title, slug, description AS body, image_url AS image, created_at
+      FROM portfolio_projects
+      ORDER BY created_at DESC
     `);
     res.render('blogs.html', { posts: result.rows });
   } catch (error) {
