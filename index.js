@@ -38,8 +38,8 @@ app.get('/blogs/', async (req, res) => {
   try {
     await admin.ensureTables();
     const result = await admin.pool.query(`
-      SELECT id, title, slug, description AS body, image_url AS image, created_at
-      FROM portfolio_projects
+      SELECT id, title, slug, content AS body, image_url AS image, project_id, created_at
+      FROM portfolio_posts
       ORDER BY created_at DESC
     `);
     res.render('blogs.html', { posts: result.rows });
