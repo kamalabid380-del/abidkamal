@@ -3,6 +3,25 @@ const { Pool } = require('pg');
 const router = express.Router();
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
 
+const multer = require('multer');
+const projectUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 4 *  1024 * 1024, files: 1 }
+}).single('project_image');
+
+function receiveProjectUpload(req, res, next) {
+  projectUpload(req, res, error => {
+    if (error) {
+      console.error('Project image upload error:', error.message, error.code || '');
+      if (error.code === 'LIMIT_FILE_SIZE') {
+        return res.status(400).send('Image must be 4 MB or smaller.');
+      }
+      return res.status(400).send('Project image could not be uploaded. Please try JPG, PNG, WEBP or GIF.');
+    }
+    next();
+  });
+}
+
 let tablesReadyPromise = null;
 
 async function ensureTables() {
@@ -202,56 +221,19 @@ router.get('/project-image/:id', async (req, res) => {
   }
 });
 
-function parseProjectMultipart(buffer, contentType) {
-  const boundaryMatch = /boundary=(?:"([^"]+)"|([^;]+))/i.exec(contentType || '');
-  if (!boundaryMatch) throw new Error('Invalid multipart form data.');
-  const boundary = Buffer.from('--' + (boundaryMatch[1] || boundaryMatch[2]));
-  const fields = {};
-  let image = null;
-  let cursor = 0;
-  while (cursor < buffer.length) {
-    const start = buffer.indexOf(boundary, cursor);
-    if (start < 0) break;
-    let partStart = start + boundary.length;
-    if (buffer.slice(partStart, partStart + 2).toString() === '--') break;
-    if (buffer.slice(partStart, partStart + 2).toString() === '\r\n') partStart += 2;
-    const headerEnd = buffer.indexOf(Buffer.from('\r\n\r\n'), partStart);
-    if (headerEnd < 0) break;
-    const headers = buffer.slice(partStart, headerEnd).toString('utf8');
-    const dataStart = headerEnd + 4;
-    let next = buffer.indexOf(boundary, dataStart);
-    if (next < 0) break;
-    let dataEnd = next;
-    if (buffer.slice(dataEnd - 2, dataEnd).toString() === '\r\n') dataEnd -= 2;
-    const disposition = /content-disposition:\s*form-data;[^\r\n]*name="([^"]+)"(?:;\s*filename="([^"]*)")?/i.exec(headers);
-    if (disposition) {
-      const name = disposition[1];
-      const filename = disposition[2];
-      const data = buffer.slice(dataStart, dataEnd);
-      if (filename !== undefined && filename !== '') {
-        const mimeMatch = /content-type:\s*([^\r\n]+)/i.exec(headers);
-        image = { filename, mime: mimeMatch ? mimeMatch[1].trim().toLowerCase() : '', data };
-      } else {
-        fields[name] = data.toString('utf8');
-      }
-    }
-    cursor = next;
-  }
-  return { fields, image };
-}
 
-router.post('/admin/projects/new/', express.raw({ type: 'multipart/form-data', limit: '5mb' }), async (req, res) => {
+router.post('/admin/projects/new/', receiveProjectUpload, async (req, res) => {
   let client;
   try {
     await ensureTables();
-    const multipart = Buffer.isBuffer(req.body)
-      ? parseProjectMultipart(req.body, req.headers['content-type'])
-      : { fields: req.body || {}, image: null };
-    const title = String(multipart.fields.title || '').trim();
-    const description = String(multipart.fields.description || '').trim();
-    const imageUrl = String(multipart.fields.image_url || '').trim();
-    const skills = String(multipart.fields.skills || '').trim();
-    const uploadedImage = multipart.image;
+    const fields = req.body || {};
+    const title = String(fields.title || '').trim();
+    const description = String(fields.description || '').trim();
+    const imageUrl = String(fields.image_url || '').trim();
+    const skills = String(fields.skills || '').trim();
+    const uploadedImage = req.file
+      ? { filename: req.file.originalname, mime: req.file.mimetype.toLowerCase(), data: req.file.buffer }
+      : null;
     if (uploadedImage) {
       const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
       if (!allowedTypes.includes(uploadedImage.mime)) {
@@ -375,20 +357,20 @@ router.get('/admin/projects/:id/edit/', async (req, res) => {
   }
 });
 
-router.post('/admin/projects/:id/edit/', express.raw({ type: 'multipart/form-data', limit: '5mb' }), async (req, res) => {
+router.post('/admin/projects/:id/edit/', receiveProjectUpload, async (req, res) => {
   let client;
   try {
     await ensureTables();
     const id = Number(req.params.id);
     if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).send('Invalid project ID.');
-    const multipart = Buffer.isBuffer(req.body)
-      ? parseProjectMultipart(req.body, req.headers['content-type'])
-      : { fields: req.body || {}, image: null };
-    const title = String(multipart.fields.title || '').trim();
-    const description = String(multipart.fields.description || '').trim();
-    const imageUrl = String(multipart.fields.image_url || '').trim();
-    const skills = String(multipart.fields.skills || '').trim();
-    const uploadedImage = multipart.image;
+    const fields = req.body || {};
+    const title = String(fields.title || '').trim();
+    const description = String(fields.description || '').trim();
+    const imageUrl = String(fields.image_url || '').trim();
+    const skills = String(fields.skills || '').trim();
+    const uploadedImage = req.file
+      ? { filename: req.file.originalname, mime: req.file.mimetype.toLowerCase(), data: req.file.buffer }
+      : null;
     if (!title) return res.status(400).send('Project title is required.');
     if (uploadedImage) {
       const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
