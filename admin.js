@@ -207,24 +207,61 @@ router.get('/admin/blogs/:id/edit/', async (req, res) => {
   }
 });
 
-router.post('/admin/blogs/:id/edit/', async (req, res) => {
+router.post('/admin/blogs/:id/edit/', receiveProjectUpload, async (req, res) => {
+  let client;
   try {
     await ensureTables();
     const id = Number(req.params.id);
     if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).send('Invalid blog ID.');
     const title = String(req.body.title || '').trim();
     const content = String(req.body.content || '').trim();
+    const removeImage = req.body.remove_image === 'yes';
+    const uploadedImage = req.file
+      ? { mime: req.file.mimetype.toLowerCase(), data: req.file.buffer }
+      : null;
     if (!title) return res.status(400).send('Blog title is required.');
-    const result = await pool.query('SELECT project_id FROM portfolio_posts WHERE id=$1', [id]);
-    if (!result.rows[0]) return res.sendStatus(404);
-    await pool.query('UPDATE portfolio_posts SET title=$1, content=$2 WHERE id=$3', [title, content, id]);
-    if (result.rows[0].project_id) {
-      await pool.query('UPDATE portfolio_projects SET title=$1, description=$2 WHERE id=$3', [title, content, result.rows[0].project_id]);
+    if (uploadedImage && !['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(uploadedImage.mime)) {
+      return res.status(400).send('Please upload JPG, PNG, WEBP or GIF image.');
     }
-    res.redirect('/admin/');
+
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const result = await client.query('SELECT project_id FROM portfolio_posts WHERE id=$1 FOR UPDATE', [id]);
+    if (!result.rows[0]) {
+      await client.query('ROLLBACK');
+      return res.sendStatus(404);
+    }
+    const projectId = result.rows[0].project_id;
+    await client.query('UPDATE portfolio_posts SET title=$1, content=$2 WHERE id=$3', [title, content, id]);
+
+    if (projectId) {
+      await client.query('UPDATE portfolio_projects SET title=$1, description=$2 WHERE id=$3', [title, content, projectId]);
+      if (uploadedImage) {
+        await client.query(
+          'UPDATE portfolio_projects SET image_url=$1, image_data=$2, image_mime=$3 WHERE id=$4',
+          ['/project-image/' + projectId, uploadedImage.data, uploadedImage.mime, projectId]
+        );
+      } else if (removeImage) {
+        await client.query(
+          "UPDATE portfolio_projects SET image_url='', image_data=NULL, image_mime='' WHERE id=$1",
+          [projectId]
+        );
+      }
+    } else if (uploadedImage || removeImage) {
+      await client.query('ROLLBACK');
+      return res.status(400).send('This blog is not linked to a Work project, so its image cannot be changed here.');
+    }
+
+    await client.query('COMMIT');
+    return res.redirect('/admin/');
   } catch (error) {
-    console.error('Blog update error:', error.message);
+    if (client) {
+      try { await client.query('ROLLBACK'); } catch (_) {}
+    }
+    console.error('Blog update error:', error.message, error.code || '');
     res.status(500).send('Blog could not be updated.');
+  } finally {
+    if (client) client.release();
   }
 });
 
