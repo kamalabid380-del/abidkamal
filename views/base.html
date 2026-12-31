@@ -84,7 +84,7 @@
 <div class="min-w-0"><h2 class="footer-heading">GET IN TOUCH</h2>
 <a href="mailto:abidkamal336@gmail.com" class="mt-4 inline-block text-base sm:text-lg font-light break-all">abidkamal336@gmail.com</a>
 <a href="https://wa.me/923306669487" class="mt-3 block text-[11px] tracking-[0.2em] link-underline">WHATSAPP +92 330 6669487</a></div>
-<div class="text-xs text-gray-400 md:text-right space-y-3"><p>Lahore, Pakistan</p><div class="grid grid-cols-2 sm:flex sm:flex-wrap gap-x-4 gap-y-3 md:justify-end">{% for item in footerSocialLinks %}<a href="{{ item.url }}" rel="noopener noreferrer" target="_blank" aria-label="{{ item.platform }}" title="{{ item.platform }}" class="inline-flex items-center gap-2"><span aria-hidden="true" class="inline-flex h-6 w-6 items-center justify-center rounded-full border border-current text-[10px] font-bold">{{ item.platform[:1]|upper }}</span><span>{{ item.platform }}</span></a>{% endfor %}</div>
+<div class="text-xs text-gray-400 md:text-right space-y-3"><p>Lahore, Pakistan</p><div class="grid grid-cols-2 sm:flex sm:flex-wrap gap-x-4 gap-y-3 md:justify-end">{% for item in footerSocialLinks %}<a href="{{ item.url }}" rel="noopener noreferrer" target="_blank" aria-label="{{ item.platform }}" title="{{ item.platform }}" class="inline-flex items-center gap-2"><span aria-hidden="true" class="inline-flex h-6 w-6 items-center justify-center rounded-full border border-current text-[10px] font-bold">{{ item.platform|first|upper }}</span><span>{{ item.platform }}</span></a>{% endfor %}</div>
 <p>© 2026 Abid Kamal</p></div></div></footer>
 <!-- BACK TO TOP -->
   <button type="button" id="back-to-top"
