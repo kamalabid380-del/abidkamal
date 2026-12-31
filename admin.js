@@ -36,6 +36,22 @@ async function ensureTables() {
   await pool.query("ALTER TABLE portfolio_projects ADD COLUMN IF NOT EXISTS description TEXT NOT NULL DEFAULT ''");
   await pool.query("ALTER TABLE portfolio_projects ADD COLUMN IF NOT EXISTS image_url TEXT NOT NULL DEFAULT ''");
   await pool.query("ALTER TABLE portfolio_projects ADD COLUMN IF NOT EXISTS skills TEXT NOT NULL DEFAULT ''");
+  await pool.query(`
+  DO $$
+  BEGIN
+    IF EXISTS (
+      SELECT 1
+      FROM information_schema.columns
+      WHERE table_name = 'portfolio_projects'
+        AND column_name = 'skills'
+        AND data_type = 'ARRAY'
+    ) THEN
+      ALTER TABLE portfolio_projects
+      ALTER COLUMN skills TYPE TEXT
+      USING array_to_string(skills, ', ');
+    END IF;
+  END $$;
+`);
   await pool.query('ALTER TABLE portfolio_projects ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()');
   await pool.query('ALTER TABLE portfolio_projects ADD COLUMN IF NOT EXISTS image_data BYTEA');
   await pool.query("ALTER TABLE portfolio_projects ADD COLUMN IF NOT EXISTS image_mime TEXT NOT NULL DEFAULT ''");
