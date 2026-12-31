@@ -55,7 +55,7 @@ app.get('/work/', async (req, res) => {
   try {
     await admin.ensureTables();
     const result = await admin.pool.query(
-      'SELECT id, title, slug, description AS summary, image_url AS image, skills, created_at FROM portfolio_projects ORDER BY created_at DESC'
+      'SELECT id, title, slug, description AS summary, image_url AS image, skills, website_url, created_at FROM portfolio_projects ORDER BY created_at DESC'
     );
     const allProjects = result.rows.map(project => ({
       ...project,
@@ -77,7 +77,7 @@ app.get('/work/:slug/', async (req, res, next) => {
   try {
     await admin.ensureTables();
     const result = await admin.pool.query(
-      'SELECT id, title, slug, description AS summary, image_url AS image, skills FROM portfolio_projects WHERE slug=$1 LIMIT 1',
+      'SELECT id, title, slug, description AS summary, image_url AS image, skills, website_url FROM portfolio_projects WHERE slug=$1 LIMIT 1',
       [req.params.slug]
     );
     const project = result.rows[0];
