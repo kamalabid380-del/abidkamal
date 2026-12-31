@@ -46,23 +46,10 @@ async function ensureTables() {
       await client.query("ALTER TABLE portfolio_projects ADD COLUMN IF NOT EXISTS description TEXT NOT NULL DEFAULT ''");
       await client.query("ALTER TABLE portfolio_projects ADD COLUMN IF NOT EXISTS image_url TEXT NOT NULL DEFAULT ''");
       await client.query("ALTER TABLE portfolio_projects ADD COLUMN IF NOT EXISTS skills TEXT NOT NULL DEFAULT ''");
-      await client.query(`
-        DO $$
-        BEGIN
-          IF EXISTS (
-            SELECT 1
-            FROM information_schema.columns
-            WHERE table_schema = current_schema()
-              AND table_name = 'portfolio_projects'
-              AND column_name = 'skills'
-              AND data_type = 'ARRAY'
-          ) THEN
-            ALTER TABLE portfolio_projects
-            ALTER COLUMN skills TYPE TEXT
-            USING array_to_string(skills, ', ');
-          END IF;
-        END $$;
-      `);
+      // Normalize legacy ARRAY or TEXT skills columns without array-specific functions.
+      await client.query(
+        'ALTER TABLE portfolio_projects ALTER COLUMN skills TYPE TEXT USING skills::TEXT'
+      );
       await client.query("ALTER TABLE portfolio_projects ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()");
       await client.query("ALTER TABLE portfolio_projects ADD COLUMN IF NOT EXISTS image_data BYTEA");
       await client.query("ALTER TABLE portfolio_projects ADD COLUMN IF NOT EXISTS image_mime TEXT NOT NULL DEFAULT ''");
