@@ -65,6 +65,7 @@ async function ensureTables() {
         )
       `);
       await client.query('ALTER TABLE portfolio_posts ADD COLUMN IF NOT EXISTS project_id BIGINT');
+      await client.query("ALTER TABLE portfolio_posts ADD COLUMN IF NOT EXISTS content TEXT NOT NULL DEFAULT ''");
       await client.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS email TEXT');
       await client.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS contact TEXT');
       await client.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW()');
