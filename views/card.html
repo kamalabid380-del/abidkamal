@@ -1,8 +1,8 @@
 <article class="group card-lift" data-reveal>
-  <a href="/work/{{ project.slug }}/" class="block zoom-box bg-gray-100 aspect-[4/3]">
+  <a href="/work/{{ project.slug }}/" class="block zoom-box bg-gray-100 aspect-[4/5]">
     {% if project.image %}
       <img src="{{ project.image }}" alt="{{ project.title }} — {{ project.summary }}"
-           class="w-full h-full object-contain" loading="lazy" decoding="async">
+           class="w-full h-full object-cover" loading="lazy" decoding="async">
     {% else %}
       <div class="w-full h-full flex items-center justify-center text-[10px] text-gray-400">NO IMAGE</div>
     {% endif %}
