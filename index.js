@@ -51,19 +51,44 @@ app.get('/', async (req, res) => {
   res.render('home.html', { projects, profile });
 });
 
-app.get('/work/', (req, res) => {
-  const skill = req.query.skill;
-  const list = skill ? projects.filter(p => p.skills.includes(skill)) : projects;
-  const skills = ["Social Media Marketing", "3D Logo Design"];
-  res.render('work.html', { projects: list, skills, skill });
+app.get('/work/', async (req, res) => {
+  try {
+    await admin.ensureTables();
+    const result = await admin.pool.query(
+      'SELECT id, title, slug, description AS summary, image_url AS image, skills, created_at FROM portfolio_projects ORDER BY created_at DESC'
+    );
+    const allProjects = result.rows.map(project => ({
+      ...project,
+      skills: String(project.skills || '').split(',').map(value => value.trim()).filter(Boolean)
+    }));
+    const skill = req.query.skill;
+    const list = skill
+      ? allProjects.filter(project => project.skills.includes(skill))
+      : allProjects;
+    const skills = ["Social Media Marketing", "3D Logo Design"];
+    res.render('work.html', { projects: list, skills, skill });
+  } catch (error) {
+    console.error('Work projects load error:', error.message);
+    res.status(500).send('Work projects could not be loaded. Please try again later.');
+  }
 });
 
-app.get('/work/:slug/', (req, res, next) => {
-  const project = projects.find(p => p.slug === req.params.slug);
-  if (!project) return next();
-  res.render('project.html', { project });
+app.get('/work/:slug/', async (req, res, next) => {
+  try {
+    await admin.ensureTables();
+    const result = await admin.pool.query(
+      'SELECT id, title, slug, description AS summary, image_url AS image, skills FROM portfolio_projects WHERE slug=$1 LIMIT 1',
+      [req.params.slug]
+    );
+    const project = result.rows[0];
+    if (!project) return next();
+    project.skills = String(project.skills || '').split(',').map(value => value.trim()).filter(Boolean);
+    res.render('project.html', { project });
+  } catch (error) {
+    console.error('Project detail load error:', error.message);
+    res.status(500).send('Project details could not be loaded. Please try again later.');
+  }
 });
-
 app.get('/contact/', (req, res) => res.render('contact.html', { sent: req.query.sent === '1' }));
 
 app.post('/contact/', async (req, res) => {
