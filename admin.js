@@ -370,6 +370,7 @@ router.post('/admin/projects/:id/edit/', receiveProjectUpload, async (req, res) 
     const title = String(fields.title || '').trim();
     const description = String(fields.description || '').trim();
     const imageUrl = String(fields.image_url || '').trim();
+    const websiteUrl = String(fields.website_url || '').trim();
     const skills = String(fields.skills || '').trim();
     const uploadedImage = req.file
       ? { filename: req.file.originalname, mime: req.file.mimetype.toLowerCase(), data: req.file.buffer }
