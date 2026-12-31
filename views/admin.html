@@ -127,11 +127,11 @@
   </div>
   <div class="admin-panel">
     <h2 style="font-size:1.2rem;font-weight:700;margin-bottom:1rem">Saved Projects ({{ projectList.length }})</h2>
-    <div style="overflow:auto"><table class="admin-table"><thead><tr><th>Picture</th><th>Title</th><th>Category</th><th>Slug</th></tr></thead><tbody>
+    <div style="overflow:auto"><table class="admin-table"><thead><tr><th>Picture</th><th>Title</th><th>Category</th><th>Slug</th><th>Action</th></tr></thead><tbody>
     {% for item in projectList %}
-      <tr><td>{% if item.image_url %}<img src="{{ item.image_url }}" alt="{{ item.title }}" style="width:64px;height:48px;object-fit:cover;border-radius:6px">{% else %}—{% endif %}</td><td>{{ item.title }}</td><td>{{ item.skills or '—' }}</td><td>{{ item.slug }}</td></tr>
+      <tr><td>{% if item.image_url %}<img src="{{ item.image_url }}" alt="{{ item.title }}" style="width:64px;height:48px;object-fit:cover;border-radius:6px">{% else %}—{% endif %}</td><td>{{ item.title }}</td><td>{{ item.skills or '—' }}</td><td>{{ item.slug }}</td><td><a class="admin-btn" style="display:inline-block;text-decoration:none;padding:.5rem .75rem;font-size:.8rem" href="/admin/projects/{{ item.id }}/edit/">EDIT</a></td></tr>
     {% else %}
-      <tr><td colspan="4">No projects added yet.</td></tr>
+      <tr><td colspan="5">No projects added yet.</td></tr>
     {% endfor %}
     </tbody></table></div>
   </div>
