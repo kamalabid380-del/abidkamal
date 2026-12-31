@@ -211,7 +211,6 @@ router.get('/admin/blogs/:id/edit/', async (req, res) => {
 });
 
 router.post('/admin/blogs/:id/edit/', receiveProjectUpload, async (req, res) => {
-  let client;
   try {
     await ensureTables();
     const id = Number(req.params.id);
@@ -219,52 +218,23 @@ router.post('/admin/blogs/:id/edit/', receiveProjectUpload, async (req, res) => 
     const title = String(req.body.title || '').trim();
     const content = String(req.body.content || '').trim();
     const removeImage = req.body.remove_image === 'yes';
-    const uploadedImage = req.file
-      ? { mime: req.file.mimetype.toLowerCase(), data: req.file.buffer }
-      : null;
+    const uploadedImage = req.file ? { mime: req.file.mimetype.toLowerCase(), data: req.file.buffer } : null;
     if (!title) return res.status(400).send('Blog title is required.');
-    if (uploadedImage && !['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(uploadedImage.mime)) {
-      return res.status(400).send('Please upload JPG, PNG, WEBP or GIF image.');
+    if (uploadedImage && !['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(uploadedImage.mime)) return res.status(400).send('Please upload JPG, PNG, WEBP or GIF image.');
+    const current = await pool.query('SELECT project_id FROM portfolio_posts WHERE id=$1', [id]);
+    if (!current.rows[0]) return res.sendStatus(404);
+    if (uploadedImage) {
+      await pool.query('UPDATE portfolio_posts SET title=$1, content=$2, image_url=$3, image_data=$4, image_mime=$5 WHERE id=$6', [title, content, '/blog-image/' + id + '?v=' + Date.now(), uploadedImage.data, uploadedImage.mime, id]);
+    } else if (removeImage) {
+      await pool.query("UPDATE portfolio_posts SET title=$1, content=$2, image_url='', image_data=NULL, image_mime='' WHERE id=$3", [title, content, id]);
+    } else {
+      await pool.query('UPDATE portfolio_posts SET title=$1, content=$2 WHERE id=$3', [title, content, id]);
     }
-
-    client = await pool.connect();
-    await client.query('BEGIN');
-    const result = await client.query('SELECT project_id FROM portfolio_posts WHERE id=$1 FOR UPDATE', [id]);
-    if (!result.rows[0]) {
-      await client.query('ROLLBACK');
-      return res.sendStatus(404);
-    }
-    const projectId = result.rows[0].project_id;
-    await client.query('UPDATE portfolio_posts SET title=$1, content=$2 WHERE id=$3', [title, content, id]);
-
-    if (projectId) {
-      await client.query('UPDATE portfolio_projects SET title=$1, description=$2 WHERE id=$3', [title, content, projectId]);
-      if (uploadedImage) {
-        await client.query(
-          'UPDATE portfolio_projects SET image_url=$1, image_data=$2, image_mime=$3 WHERE id=$4',
-          ['/project-image/' + projectId + '?v=' + Date.now(), uploadedImage.data, uploadedImage.mime, projectId]
-        );
-      } else if (removeImage) {
-        await client.query(
-          "UPDATE portfolio_projects SET image_url='', image_data=NULL, image_mime='' WHERE id=$1",
-          [projectId]
-        );
-      }
-    } else if (uploadedImage || removeImage) {
-      await client.query('ROLLBACK');
-      return res.status(400).send('This blog is not linked to a Work project, so its image cannot be changed here.');
-    }
-
-    await client.query('COMMIT');
-    return res.redirect('/admin/');
+    if (current.rows[0].project_id) await pool.query('UPDATE portfolio_projects SET title=$1, description=$2 WHERE id=$3', [title, content, current.rows[0].project_id]);
+    res.redirect('/admin/');
   } catch (error) {
-    if (client) {
-      try { await client.query('ROLLBACK'); } catch (_) {}
-    }
     console.error('Blog update error:', error.message, error.code || '');
     res.status(500).send('Blog could not be updated.');
-  } finally {
-    if (client) client.release();
   }
 });
 
@@ -280,6 +250,22 @@ router.post('/admin/messages/:id/delete/', async (req, res) => {
   } catch (error) {
     console.error('Contact message delete error:', error.message);
     res.status(500).send('Contact message could not be deleted.');
+  }
+});
+
+router.get('/blog-image/:id', async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id <= 0) return res.sendStatus(404);
+    const result = await pool.query('SELECT image_data, image_mime FROM portfolio_posts WHERE id=$1', [id]);
+    const row = result.rows[0];
+    if (!row || !row.image_data || !row.image_mime) return res.sendStatus(404);
+    res.set('Content-Type', row.image_mime);
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0');
+    res.send(row.image_data);
+  } catch (error) {
+    console.error('Blog image load error:', error.message);
+    res.sendStatus(404);
   }
 });
 
