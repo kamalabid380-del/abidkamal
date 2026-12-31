@@ -34,7 +34,22 @@ app.use((req, res, next) => {
   next();
 });
 
-app.get('/blogs/', (req, res) => res.render('blogs.html', { posts: require('./data/posts.json') }));
+app.get('/blogs/', async (req, res) => {
+  try {
+    await admin.ensureTables();
+    const result = await admin.pool.query(`
+      SELECT p.id, p.title, p.slug, p.content AS body, p.created_at,
+             pr.slug AS project_slug, pr.image_url AS image
+      FROM portfolio_posts p
+      LEFT JOIN portfolio_projects pr ON pr.id = p.project_id
+      ORDER BY p.created_at DESC
+    `);
+    res.render('blogs.html', { posts: result.rows });
+  } catch (error) {
+    console.error('Blogs load error:', error.message);
+    res.status(500).send('Blog posts could not be loaded. Please try again later.');
+  }
+});
 
 app.get('/', async (req, res) => {
   let profile = {
