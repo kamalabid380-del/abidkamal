@@ -115,22 +115,23 @@
   </div>
   <div class="admin-panel">
     <h2 style="font-size:1.2rem;font-weight:700;margin-bottom:1rem">Add New Project</h2>
-    <form class="admin-form" method="post" action="/admin/projects/new/">
+    <form class="admin-form" method="post" enctype="multipart/form-data" action="/admin/projects/new/">
       <label>Project title<input name="title" required placeholder="Enter project title"></label>
       <label>Category / Skills<input name="skills" placeholder="3D Logo Design or Social Media Marketing"></label>
-      <label style="grid-column:1/-1">Project image URL<input name="image_url" type="url" placeholder="Paste a publicly accessible image URL"></label>
+      <label style="grid-column:1/-1">Upload project picture<input name="project_image" type="file" accept="image/jpeg,image/png,image/webp,image/gif"><small class="admin-muted">JPG, PNG, WEBP or GIF · Maximum 4 MB</small></label>
+      <label style="grid-column:1/-1">Or use image URL<input name="image_url" type="url" placeholder="Optional: paste a publicly accessible image URL"></label>
       <label style="grid-column:1/-1">Project description<textarea name="description" placeholder="Describe this project"></textarea></label>
       <div><button class="admin-btn" type="submit">Save Project</button></div>
     </form>
-    <p class="admin-muted" style="font-size:.8rem;margin-top:.8rem">Note: Is form mein filhal image URL save hota hai. Computer se direct picture upload abhi enabled nahi hai.</p>
+    <p class="admin-muted" style="font-size:.8rem;margin-top:.8rem">Computer se image direct upload karein. Images PostgreSQL database mein save hoti hain, is liye Vercel redeploy ke baad bhi available rahengi.</p>
   </div>
   <div class="admin-panel">
     <h2 style="font-size:1.2rem;font-weight:700;margin-bottom:1rem">Saved Projects ({{ projectList.length }})</h2>
-    <div style="overflow:auto"><table class="admin-table"><thead><tr><th>Title</th><th>Category</th><th>Slug</th></tr></thead><tbody>
+    <div style="overflow:auto"><table class="admin-table"><thead><tr><th>Picture</th><th>Title</th><th>Category</th><th>Slug</th></tr></thead><tbody>
     {% for item in projectList %}
-      <tr><td>{{ item.title }}</td><td>{{ item.skills or '—' }}</td><td>{{ item.slug }}</td></tr>
+      <tr><td>{% if item.image_url %}<img src="{{ item.image_url }}" alt="{{ item.title }}" style="width:64px;height:48px;object-fit:cover;border-radius:6px">{% else %}—{% endif %}</td><td>{{ item.title }}</td><td>{{ item.skills or '—' }}</td><td>{{ item.slug }}</td></tr>
     {% else %}
-      <tr><td colspan="3">No projects added yet.</td></tr>
+      <tr><td colspan="4">No projects added yet.</td></tr>
     {% endfor %}
     </tbody></table></div>
   </div>
