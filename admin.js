@@ -86,6 +86,9 @@ async function ensureTables() {
       `);
       await client.query('ALTER TABLE portfolio_posts ADD COLUMN IF NOT EXISTS project_id BIGINT');
       await client.query("ALTER TABLE portfolio_posts ADD COLUMN IF NOT EXISTS content TEXT NOT NULL DEFAULT ''");
+      await client.query("ALTER TABLE portfolio_posts ADD COLUMN IF NOT EXISTS image_url TEXT NOT NULL DEFAULT ''");
+      await client.query('ALTER TABLE portfolio_posts ADD COLUMN IF NOT EXISTS image_data BYTEA');
+      await client.query("ALTER TABLE portfolio_posts ADD COLUMN IF NOT EXISTS image_mime TEXT NOT NULL DEFAULT ''");
       await client.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS email TEXT');
       await client.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS contact TEXT');
       await client.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW()');
@@ -153,7 +156,7 @@ router.get('/admin/', async (req, res) => {
       pool.query('SELECT id, name, email, phone, message, created_at FROM contact_messages ORDER BY created_at DESC'),
       pool.query('SELECT id, title, slug, description, image_url, skills, website_url, created_at FROM portfolio_projects ORDER BY created_at DESC'),
       pool.query('SELECT id, platform, url FROM footer_social_links ORDER BY sort_order, platform'),
-      pool.query('SELECT p.id, p.title, p.slug, p.content, p.project_id, p.created_at, pr.image_url FROM portfolio_posts p LEFT JOIN portfolio_projects pr ON pr.id=p.project_id ORDER BY p.created_at DESC')
+      pool.query('SELECT p.id, p.title, p.slug, p.content, p.project_id, p.created_at, p.image_url FROM portfolio_posts p ORDER BY p.created_at DESC')
     ]);
     const daily = await pool.query(`
       SELECT TO_CHAR(day, 'Mon DD') AS day,
@@ -196,7 +199,7 @@ router.get('/admin/blogs/:id/edit/', async (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isSafeInteger(id) || id <= 0) return res.sendStatus(404);
     const result = await pool.query(
-      'SELECT p.id, p.title, p.content, p.project_id, pr.image_url FROM portfolio_posts p LEFT JOIN portfolio_projects pr ON pr.id=p.project_id WHERE p.id=$1',
+      'SELECT p.id, p.title, p.content, p.project_id, p.image_url FROM portfolio_posts p WHERE p.id=$1',
       [id]
     );
     if (!result.rows[0]) return res.sendStatus(404);
