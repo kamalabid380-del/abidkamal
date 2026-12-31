@@ -145,14 +145,15 @@ router.use('/admin', requireAdmin);
 router.get('/admin/', async (req, res) => {
   try {
     await ensureTables();
-    const [users, projects, posts, visits, messages, projectList, socialLinks] = await Promise.all([
+    const [users, projects, posts, visits, messages, projectList, socialLinks, blogList] = await Promise.all([
       pool.query('SELECT id, username, email, contact, created_at FROM users ORDER BY created_at DESC NULLS LAST'),
       pool.query('SELECT COUNT(*)::int AS count FROM portfolio_projects'),
       pool.query('SELECT COUNT(*)::int AS count FROM portfolio_posts'),
       pool.query("SELECT COUNT(*)::int AS count FROM site_visits WHERE visited_at >= NOW() - INTERVAL '30 days'"),
       pool.query('SELECT id, name, email, phone, message, created_at FROM contact_messages ORDER BY created_at DESC'),
       pool.query('SELECT id, title, slug, description, image_url, skills, website_url, created_at FROM portfolio_projects ORDER BY created_at DESC'),
-      pool.query('SELECT id, platform, url FROM footer_social_links ORDER BY sort_order, platform')
+      pool.query('SELECT id, platform, url FROM footer_social_links ORDER BY sort_order, platform'),
+      pool.query('SELECT p.id, p.title, p.slug, p.content, p.project_id, p.created_at, pr.image_url FROM portfolio_posts p LEFT JOIN portfolio_projects pr ON pr.id=p.project_id ORDER BY p.created_at DESC')
     ]);
     const daily = await pool.query(`
       SELECT TO_CHAR(day, 'Mon DD') AS day,
@@ -180,11 +181,50 @@ router.get('/admin/', async (req, res) => {
       daily: daily.rows,
       profile: profile.rows[0] || {},
       projectList: projectList.rows,
-      socialLinks: socialLinks.rows
+      socialLinks: socialLinks.rows,
+      blogList: blogList.rows
     });
   } catch (error) {
     console.error('Admin dashboard error:', error.message);
     res.status(500).send('Admin dashboard could not load. Check the database connection.');
+  }
+});
+
+router.get('/admin/blogs/:id/edit/', async (req, res) => {
+  try {
+    await ensureTables();
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id <= 0) return res.sendStatus(404);
+    const result = await pool.query(
+      'SELECT p.id, p.title, p.content, p.project_id, pr.image_url FROM portfolio_posts p LEFT JOIN portfolio_projects pr ON pr.id=p.project_id WHERE p.id=$1',
+      [id]
+    );
+    if (!result.rows[0]) return res.sendStatus(404);
+    res.render('blog-edit.html', { post: result.rows[0] });
+  } catch (error) {
+    console.error('Blog edit page error:', error.message);
+    res.status(500).send('Blog edit page could not be loaded.');
+  }
+});
+
+router.post('/admin/blogs/:id/edit/', async (req, res) => {
+  try {
+    await ensureTables();
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).send('Invalid blog ID.');
+    const title = String(req.body.title || '').trim();
+    const content = String(req.body.content || '').trim();
+    if (!title) return res.status(400).send('Blog title is required.');
+    const result = await pool.query('SELECT project_id FROM portfolio_posts WHERE id=$1', [id]);
+    if (!result.rows[0]) return res.sendStatus(404);
+    await pool.query('UPDATE portfolio_posts SET title=$1, content=$2 WHERE id=$3', [title, content, id]);
+    if (result.rows[0].project_id) {
+      await pool.query('UPDATE portfolio_projects SET title=$1, description=$2 WHERE id=$3', [title, content, result.rows[0].project_id]);
+    }
+    res.redirect('/admin/');
+  } catch (error) {
+    console.error('Blog update error:', error.message);
+    res.status(500).send('Blog could not be updated.');
   }
 });
 
