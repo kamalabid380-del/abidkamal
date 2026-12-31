@@ -162,7 +162,7 @@ router.post('/admin/projects/new/', async (req, res) => {
     if (!title) return res.status(400).send('Project title is required.');
 
     const baseSlug = title.toLowerCase().normalize('NFKD')
-      .replace(/[\\u0300-\\u036f]/g, '')
+      .replace(/[\u0300-\u036f]/g, '')
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-|-$/g, '') || 'project';
 
