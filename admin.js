@@ -358,4 +358,84 @@ router.post('/admin/profile/', async (req, res) => {
   }
 });
 
+router.get('/admin/projects/:id/edit/', async (req, res) => {
+  try {
+    await ensureTables();
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id <= 0) return res.sendStatus(404);
+    const result = await pool.query(
+      'SELECT id, title, slug, description, image_url, skills FROM portfolio_projects WHERE id=$1',
+      [id]
+    );
+    if (!result.rows[0]) return res.sendStatus(404);
+    res.render('project-edit.html', { project: result.rows[0] });
+  } catch (error) {
+    console.error('Project edit page error:', error.message);
+    res.status(500).send('Project edit page could not be loaded.');
+  }
+});
+
+router.post('/admin/projects/:id/edit/', express.raw({ type: 'multipart/form-data', limit: '5mb' }), async (req, res) => {
+  let client;
+  try {
+    await ensureTables();
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).send('Invalid project ID.');
+    const multipart = Buffer.isBuffer(req.body)
+      ? parseProjectMultipart(req.body, req.headers['content-type'])
+      : { fields: req.body || {}, image: null };
+    const title = String(multipart.fields.title || '').trim();
+    const description = String(multipart.fields.description || '').trim();
+    const imageUrl = String(multipart.fields.image_url || '').trim();
+    const skills = String(multipart.fields.skills || '').trim();
+    const uploadedImage = multipart.image;
+    if (!title) return res.status(400).send('Project title is required.');
+    if (uploadedImage) {
+      const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+      if (!allowedTypes.includes(uploadedImage.mime)) return res.status(400).send('Please upload JPG, PNG, WEBP or GIF image.');
+      if (uploadedImage.data.length > 4 * 1024 * 1024) return res.status(400).send('Image must be 4 MB or smaller.');
+    }
+
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const current = await client.query('SELECT id, image_url FROM portfolio_projects WHERE id=$1 FOR UPDATE', [id]);
+    if (!current.rows[0]) {
+      await client.query('ROLLBACK');
+      return res.sendStatus(404);
+    }
+
+    if (uploadedImage) {
+      await client.query(
+        'UPDATE portfolio_projects SET title=$1, description=$2, skills=$3, image_url=$4, image_data=$5, image_mime=$6 WHERE id=$7',
+        [title, description, skills, '/project-image/' + id, uploadedImage.data, uploadedImage.mime, id]
+      );
+    } else if (imageUrl) {
+      await client.query(
+        'UPDATE portfolio_projects SET title=$1, description=$2, skills=$3, image_url=$4, image_data=NULL, image_mime=$5 WHERE id=$6',
+        [title, description, skills, imageUrl, '', id]
+      );
+    } else {
+      await client.query(
+        'UPDATE portfolio_projects SET title=$1, description=$2, skills=$3 WHERE id=$4',
+        [title, description, skills, id]
+      );
+    }
+
+    await client.query(
+      'UPDATE portfolio_posts SET title=$1, content=$2 WHERE project_id=$3',
+      [title, description, id]
+    );
+    await client.query('COMMIT');
+    return res.redirect('/admin/');
+  } catch (error) {
+    if (client) {
+      try { await client.query('ROLLBACK'); } catch (_) {}
+    }
+    console.error('Project update error:', error.message, error.code || '');
+    return res.status(500).send('Project could not be updated. Please check the Vercel runtime logs.');
+  } finally {
+    if (client) client.release();
+  }
+});
+
 module.exports = { router, pool, ensureTables };
