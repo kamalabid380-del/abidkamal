@@ -239,7 +239,7 @@ router.post('/admin/blogs/:id/edit/', receiveProjectUpload, async (req, res) => 
       if (uploadedImage) {
         await client.query(
           'UPDATE portfolio_projects SET image_url=$1, image_data=$2, image_mime=$3 WHERE id=$4',
-          ['/project-image/' + projectId, uploadedImage.data, uploadedImage.mime, projectId]
+          ['/project-image/' + projectId + '?v=' + Date.now(), uploadedImage.data, uploadedImage.mime, projectId]
         );
       } else if (removeImage) {
         await client.query(
@@ -291,7 +291,7 @@ router.get('/project-image/:id', async (req, res) => {
     const row = result.rows[0];
     if (!row || !row.image_data || !row.image_mime) return res.sendStatus(404);
     res.set('Content-Type', row.image_mime);
-    res.set('Cache-Control', 'public, max-age=86400');
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0');
     res.send(row.image_data);
   } catch (error) {
     console.error('Project image load error:', error.message);
@@ -352,7 +352,7 @@ router.post('/admin/projects/new/', receiveProjectUpload, async (req, res) => {
     if (uploadedImage) {
       await client.query(
         'UPDATE portfolio_projects SET image_url=$1 WHERE id=$2',
-        ['/project-image/' + saved.rows[0].id, saved.rows[0].id]
+        ['/project-image/' + saved.rows[0].id + '?v=' + Date.now(), saved.rows[0].id]
       );
     }
     await client.query('COMMIT');
