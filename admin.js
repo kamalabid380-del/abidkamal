@@ -47,6 +47,9 @@ async function ensureTables() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `);
+  // Older installations may already have portfolio_posts without project_id.
+  // CREATE TABLE IF NOT EXISTS does not alter an existing table.
+  await pool.query('ALTER TABLE portfolio_posts ADD COLUMN IF NOT EXISTS project_id BIGINT');
   await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS email TEXT');
   await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS contact TEXT');
   await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW()');
@@ -149,34 +152,53 @@ router.post('/admin/messages/:id/delete/', async (req, res) => {
 });
 
 router.post('/admin/projects/new/', async (req, res) => {
+  let client;
   try {
     await ensureTables();
-    const title = String(req.body.title || '').trim();
-    const description = String(req.body.description || '').trim();
-    const imageUrl = String(req.body.image_url || '').trim();
-    const skills = String(req.body.skills || '').trim();
+    const title = String((req.body && req.body.title) || '').trim();
+    const description = String((req.body && req.body.description) || '').trim();
+    const imageUrl = String((req.body && req.body.image_url) || '').trim();
+    const skills = String((req.body && req.body.skills) || '').trim();
     if (!title) return res.status(400).send('Project title is required.');
-    const baseSlug = title.toLowerCase().normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'project';
+
+    const baseSlug = title.toLowerCase().normalize('NFKD')
+      .replace(/[\\u0300-\\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'project';
+
+    client = await pool.connect();
+    await client.query('BEGIN');
+
     let slug = baseSlug;
     let suffix = 2;
-    while ((await pool.query('SELECT 1 FROM portfolio_projects WHERE slug=$1', [slug])).rowCount) {
+    while ((await client.query('SELECT 1 FROM portfolio_projects WHERE slug=$1', [slug])).rowCount) {
       slug = baseSlug + '-' + suffix++;
     }
-    const saved = await pool.query(
+
+    const saved = await client.query(
       'INSERT INTO portfolio_projects (title, slug, description, image_url, skills) VALUES ($1,$2,$3,$4,$5) RETURNING id',
       [title, slug, description, imageUrl, skills]
     );
-    await pool.query(
+
+    await client.query(
       'INSERT INTO portfolio_posts (title, slug, content, project_id) VALUES ($1,$2,$3,$4) ON CONFLICT (slug) DO UPDATE SET title=EXCLUDED.title, content=EXCLUDED.content, project_id=EXCLUDED.project_id',
       [title, slug, description, saved.rows[0].id]
     );
-    res.redirect('/admin/');
+
+    await client.query('COMMIT');
+    return res.redirect('/admin/');
   } catch (error) {
-    console.error('Project create error:', error.message);
-    res.status(500).send('Project could not be saved.');
+    if (client) {
+      try { await client.query('ROLLBACK'); } catch (rollbackError) {
+        console.error('Project rollback error:', rollbackError.message);
+      }
+    }
+    console.error('Project create error:', error.message, error.code || '');
+    return res.status(500).send('Project could not be saved. Please check the Vercel runtime logs.');
+  } finally {
+    if (client) client.release();
   }
 });
-
 
 router.post('/admin/footer-social/add/', async (req, res) => {
   try {
