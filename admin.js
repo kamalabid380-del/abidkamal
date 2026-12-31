@@ -3,102 +3,128 @@ const { Pool } = require('pg');
 const router = express.Router();
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
 
-async function ensureTables() {
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS site_visits (
-      id BIGSERIAL PRIMARY KEY,
-      path TEXT NOT NULL,
-      visited_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )
-  `);
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS site_profile (
-      id INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
-      display_name TEXT NOT NULL DEFAULT 'Abid Kamal',
-      email TEXT NOT NULL DEFAULT '',
-      contact TEXT NOT NULL DEFAULT '',
-      bio TEXT NOT NULL DEFAULT '',
-      image_url TEXT NOT NULL DEFAULT ''
-    )
-  `);
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS portfolio_projects (
-      id BIGSERIAL PRIMARY KEY,
-      title TEXT NOT NULL,
-      slug TEXT NOT NULL UNIQUE,
-      description TEXT NOT NULL DEFAULT '',
-      image_url TEXT NOT NULL DEFAULT '',
-      skills TEXT NOT NULL DEFAULT '',
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )
-  `);
-  // Keep older database tables compatible with the current admin dashboard.
-  await pool.query("ALTER TABLE portfolio_projects ADD COLUMN IF NOT EXISTS description TEXT NOT NULL DEFAULT ''");
-  await pool.query("ALTER TABLE portfolio_projects ADD COLUMN IF NOT EXISTS image_url TEXT NOT NULL DEFAULT ''");
-  await pool.query("ALTER TABLE portfolio_projects ADD COLUMN IF NOT EXISTS skills TEXT NOT NULL DEFAULT ''");
-  await pool.query(`
-  DO $$
-  BEGIN
-    IF EXISTS (
-      SELECT 1
-      FROM information_schema.columns
-      WHERE table_name = 'portfolio_projects'
-        AND column_name = 'skills'
-        AND data_type = 'ARRAY'
-    ) THEN
-      ALTER TABLE portfolio_projects
-      ALTER COLUMN skills TYPE TEXT
-      USING array_to_string(skills, ', ');
-    END IF;
-  END $$;
-`);
-  await pool.query('ALTER TABLE portfolio_projects ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()');
-  await pool.query('ALTER TABLE portfolio_projects ADD COLUMN IF NOT EXISTS image_data BYTEA');
-  await pool.query("ALTER TABLE portfolio_projects ADD COLUMN IF NOT EXISTS image_mime TEXT NOT NULL DEFAULT ''");
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS portfolio_posts (
-      id BIGSERIAL PRIMARY KEY,
-      title TEXT NOT NULL,
-      slug TEXT NOT NULL UNIQUE,
-      content TEXT NOT NULL DEFAULT '',
-      project_id BIGINT UNIQUE REFERENCES portfolio_projects(id) ON DELETE SET NULL,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )
-  `);
-  // Older installations may already have portfolio_posts without project_id.
-  // CREATE TABLE IF NOT EXISTS does not alter an existing table.
-  await pool.query('ALTER TABLE portfolio_posts ADD COLUMN IF NOT EXISTS project_id BIGINT');
-  await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS email TEXT');
-  await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS contact TEXT');
-  await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW()');
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS footer_social_links (
-      id BIGSERIAL PRIMARY KEY,
-      platform TEXT NOT NULL UNIQUE,
-      url TEXT NOT NULL,
-      sort_order INTEGER NOT NULL DEFAULT 0,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )
-  `);
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS contact_messages (
-      id BIGSERIAL PRIMARY KEY,
-      name TEXT NOT NULL,
-      email TEXT NOT NULL,
-      phone TEXT,
-      message TEXT NOT NULL,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )
-  `);
-  await pool.query("ALTER TABLE site_profile ADD COLUMN IF NOT EXISTS linkedin_url TEXT NOT NULL DEFAULT 'https://www.linkedin.com/in/abid-kamal-080924447/'");
-  await pool.query("ALTER TABLE site_profile ADD COLUMN IF NOT EXISTS facebook_url TEXT NOT NULL DEFAULT 'https://www.facebook.com/profile.php?id=61596157397625'");
-  await pool.query("ALTER TABLE site_profile ADD COLUMN IF NOT EXISTS youtube_url TEXT NOT NULL DEFAULT 'https://www.youtube.com/channel/UCUEzdClmBR6afj2BpVKgv5A'");
-  await pool.query("ALTER TABLE site_profile ADD COLUMN IF NOT EXISTS instagram_url TEXT NOT NULL DEFAULT 'https://www.instagram.com/abidkamal.socialmediamarketing/'");
-  await pool.query("ALTER TABLE site_profile ADD COLUMN IF NOT EXISTS pinterest_url TEXT NOT NULL DEFAULT 'https://www.pinterest.com/kamalabid380/'");
-  await pool.query("ALTER TABLE site_profile ADD COLUMN IF NOT EXISTS x_url TEXT NOT NULL DEFAULT 'https://x.com/AbidKamalKm1'");
-  await pool.query("INSERT INTO site_profile (id) VALUES (1) ON CONFLICT (id) DO NOTHING");
-}
+let tablesReadyPromise = null;
 
+async function ensureTables() {
+  if (tablesReadyPromise) return tablesReadyPromise;
+
+  tablesReadyPromise = (async () => {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      // Serialize schema setup across concurrent Vercel serverless instances.
+      await client.query('SELECT pg_advisory_xact_lock(741852, 963258)');
+
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS site_visits (
+          id BIGSERIAL PRIMARY KEY,
+          path TEXT NOT NULL,
+          visited_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `);
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS site_profile (
+          id INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+          display_name TEXT NOT NULL DEFAULT 'Abid Kamal',
+          email TEXT NOT NULL DEFAULT '',
+          contact TEXT NOT NULL DEFAULT '',
+          bio TEXT NOT NULL DEFAULT '',
+          image_url TEXT NOT NULL DEFAULT ''
+        )
+      `);
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS portfolio_projects (
+          id BIGSERIAL PRIMARY KEY,
+          title TEXT NOT NULL,
+          slug TEXT NOT NULL UNIQUE,
+          description TEXT NOT NULL DEFAULT '',
+          image_url TEXT NOT NULL DEFAULT '',
+          skills TEXT NOT NULL DEFAULT '',
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `);
+      await client.query("ALTER TABLE portfolio_projects ADD COLUMN IF NOT EXISTS description TEXT NOT NULL DEFAULT ''");
+      await client.query("ALTER TABLE portfolio_projects ADD COLUMN IF NOT EXISTS image_url TEXT NOT NULL DEFAULT ''");
+      await client.query("ALTER TABLE portfolio_projects ADD COLUMN IF NOT EXISTS skills TEXT NOT NULL DEFAULT ''");
+      await client.query(`
+        DO $$
+        BEGIN
+          IF EXISTS (
+            SELECT 1
+            FROM information_schema.columns
+            WHERE table_schema = current_schema()
+              AND table_name = 'portfolio_projects'
+              AND column_name = 'skills'
+              AND data_type = 'ARRAY'
+          ) THEN
+            ALTER TABLE portfolio_projects
+            ALTER COLUMN skills TYPE TEXT
+            USING array_to_string(skills, ', ');
+          END IF;
+        END $$;
+      `);
+      await client.query("ALTER TABLE portfolio_projects ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()");
+      await client.query("ALTER TABLE portfolio_projects ADD COLUMN IF NOT EXISTS image_data BYTEA");
+      await client.query("ALTER TABLE portfolio_projects ADD COLUMN IF NOT EXISTS image_mime TEXT NOT NULL DEFAULT ''");
+
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS portfolio_posts (
+          id BIGSERIAL PRIMARY KEY,
+          title TEXT NOT NULL,
+          slug TEXT NOT NULL UNIQUE,
+          content TEXT NOT NULL DEFAULT '',
+          project_id BIGINT UNIQUE REFERENCES portfolio_projects(id) ON DELETE SET NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `);
+      await client.query('ALTER TABLE portfolio_posts ADD COLUMN IF NOT EXISTS project_id BIGINT');
+      await client.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS email TEXT');
+      await client.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS contact TEXT');
+      await client.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW()');
+
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS footer_social_links (
+          id BIGSERIAL PRIMARY KEY,
+          platform TEXT NOT NULL UNIQUE,
+          url TEXT NOT NULL,
+          sort_order INTEGER NOT NULL DEFAULT 0,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `);
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS contact_messages (
+          id BIGSERIAL PRIMARY KEY,
+          name TEXT NOT NULL,
+          email TEXT NOT NULL,
+          phone TEXT,
+          message TEXT NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `);
+      await client.query("ALTER TABLE site_profile ADD COLUMN IF NOT EXISTS linkedin_url TEXT NOT NULL DEFAULT 'https://www.linkedin.com/in/abid-kamal-080924447/'");
+      await client.query("ALTER TABLE site_profile ADD COLUMN IF NOT EXISTS facebook_url TEXT NOT NULL DEFAULT 'https://www.facebook.com/profile.php?id=61596157397625'");
+      await client.query("ALTER TABLE site_profile ADD COLUMN IF NOT EXISTS youtube_url TEXT NOT NULL DEFAULT 'https://www.youtube.com/channel/UCUEzdClmBR6afj2BpVKgv5A'");
+      await client.query("ALTER TABLE site_profile ADD COLUMN IF NOT EXISTS instagram_url TEXT NOT NULL DEFAULT 'https://www.instagram.com/abidkamal.socialmediamarketing/'");
+      await client.query("ALTER TABLE site_profile ADD COLUMN IF NOT EXISTS pinterest_url TEXT NOT NULL DEFAULT 'https://www.pinterest.com/kamalabid380/'");
+      await client.query("ALTER TABLE site_profile ADD COLUMN IF NOT EXISTS x_url TEXT NOT NULL DEFAULT 'https://x.com/AbidKamalKm1'");
+      await client.query("INSERT INTO site_profile (id) VALUES (1) ON CONFLICT (id) DO NOTHING");
+
+      await client.query('COMMIT');
+    } catch (error) {
+      try { await client.query('ROLLBACK'); } catch (_) {}
+      throw error;
+    } finally {
+      client.release();
+    }
+  })();
+
+  try {
+    await tablesReadyPromise;
+  } catch (error) {
+    tablesReadyPromise = null;
+    throw error;
+  }
+}
 function requireAdmin(req, res, next) {
   if (String(res.locals.user || '').toLowerCase() !== 'abid125') {
     return res.status(403).send('Admin access only.');
