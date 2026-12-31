@@ -42,6 +42,10 @@ app.get('/blogs/', async (req, res) => {
       FROM portfolio_posts
       ORDER BY created_at DESC
     `);
+    // Blog images are updated from Admin; always serve the latest blog HTML.
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+    res.set('CDN-Cache-Control', 'no-store');
+    res.set('Vercel-CDN-Cache-Control', 'no-store');
     res.render('blogs.html', { posts: result.rows });
   } catch (error) {
     console.error('Blogs load error:', error.message);
