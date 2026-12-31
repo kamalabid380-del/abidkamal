@@ -72,6 +72,7 @@ async function ensureTables() {
       await client.query("ALTER TABLE portfolio_projects ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()");
       await client.query("ALTER TABLE portfolio_projects ADD COLUMN IF NOT EXISTS image_data BYTEA");
       await client.query("ALTER TABLE portfolio_projects ADD COLUMN IF NOT EXISTS image_mime TEXT NOT NULL DEFAULT ''");
+      await client.query("ALTER TABLE portfolio_projects ADD COLUMN IF NOT EXISTS website_url TEXT NOT NULL DEFAULT ''");
 
       await client.query(`
         CREATE TABLE IF NOT EXISTS portfolio_posts (
@@ -150,7 +151,7 @@ router.get('/admin/', async (req, res) => {
       pool.query('SELECT COUNT(*)::int AS count FROM portfolio_posts'),
       pool.query("SELECT COUNT(*)::int AS count FROM site_visits WHERE visited_at >= NOW() - INTERVAL '30 days'"),
       pool.query('SELECT id, name, email, phone, message, created_at FROM contact_messages ORDER BY created_at DESC'),
-      pool.query('SELECT id, title, slug, description, image_url, skills, created_at FROM portfolio_projects ORDER BY created_at DESC'),
+      pool.query('SELECT id, title, slug, description, image_url, skills, website_url, created_at FROM portfolio_projects ORDER BY created_at DESC'),
       pool.query('SELECT id, platform, url FROM footer_social_links ORDER BY sort_order, platform')
     ]);
     const daily = await pool.query(`
@@ -230,6 +231,7 @@ router.post('/admin/projects/new/', receiveProjectUpload, async (req, res) => {
     const title = String(fields.title || '').trim();
     const description = String(fields.description || '').trim();
     const imageUrl = String(fields.image_url || '').trim();
+    const websiteUrl = String(fields.website_url || '').trim();
     const skills = String(fields.skills || '').trim();
     const uploadedImage = req.file
       ? { filename: req.file.originalname, mime: req.file.mimetype.toLowerCase(), data: req.file.buffer }
@@ -244,6 +246,7 @@ router.post('/admin/projects/new/', receiveProjectUpload, async (req, res) => {
       }
     }
     if (!title) return res.status(400).send('Project title is required.');
+    if (websiteUrl) { try { const parsed = new URL(websiteUrl); if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error(); } catch (_) { return res.status(400).send('Please enter a valid project website URL starting with https:// or http://'); } }
 
     const baseSlug = title.toLowerCase().normalize('NFKD')
       .replace(/[\u0300-\u036f]/g, '')
@@ -260,8 +263,8 @@ router.post('/admin/projects/new/', receiveProjectUpload, async (req, res) => {
     }
 
     const saved = await client.query(
-      'INSERT INTO portfolio_projects (title, slug, description, image_url, skills, image_data, image_mime) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id',
-      [title, slug, description, imageUrl, skills, uploadedImage ? uploadedImage.data : null, uploadedImage ? uploadedImage.mime : '']
+      'INSERT INTO portfolio_projects (title, slug, description, image_url, skills, image_data, image_mime, website_url) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id',
+      [title, slug, description, imageUrl, skills, uploadedImage ? uploadedImage.data : null, uploadedImage ? uploadedImage.mime : '', websiteUrl]
     );
 
     await client.query(
@@ -346,7 +349,7 @@ router.get('/admin/projects/:id/edit/', async (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isSafeInteger(id) || id <= 0) return res.sendStatus(404);
     const result = await pool.query(
-      'SELECT id, title, slug, description, image_url, skills FROM portfolio_projects WHERE id=$1',
+      'SELECT id, title, slug, description, image_url, skills, website_url FROM portfolio_projects WHERE id=$1',
       [id]
     );
     if (!result.rows[0]) return res.sendStatus(404);
@@ -372,6 +375,7 @@ router.post('/admin/projects/:id/edit/', receiveProjectUpload, async (req, res) 
       ? { filename: req.file.originalname, mime: req.file.mimetype.toLowerCase(), data: req.file.buffer }
       : null;
     if (!title) return res.status(400).send('Project title is required.');
+    if (websiteUrl) { try { const parsed = new URL(websiteUrl); if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error(); } catch (_) { return res.status(400).send('Please enter a valid project website URL starting with https:// or http://'); } }
     if (uploadedImage) {
       const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
       if (!allowedTypes.includes(uploadedImage.mime)) return res.status(400).send('Please upload JPG, PNG, WEBP or GIF image.');
@@ -388,18 +392,18 @@ router.post('/admin/projects/:id/edit/', receiveProjectUpload, async (req, res) 
 
     if (uploadedImage) {
       await client.query(
-        'UPDATE portfolio_projects SET title=$1, description=$2, skills=$3, image_url=$4, image_data=$5, image_mime=$6 WHERE id=$7',
-        [title, description, skills, '/project-image/' + id, uploadedImage.data, uploadedImage.mime, id]
+        'UPDATE portfolio_projects SET title=$1, description=$2, skills=$3, image_url=$4, image_data=$5, image_mime=$6, website_url=$7 WHERE id=$8',
+        [title, description, skills, '/project-image/' + id, uploadedImage.data, uploadedImage.mime, websiteUrl, id]
       );
     } else if (imageUrl) {
       await client.query(
-        'UPDATE portfolio_projects SET title=$1, description=$2, skills=$3, image_url=$4, image_data=NULL, image_mime=$5 WHERE id=$6',
-        [title, description, skills, imageUrl, '', id]
+        'UPDATE portfolio_projects SET title=$1, description=$2, skills=$3, image_url=$4, image_data=NULL, image_mime=$5, website_url=$6 WHERE id=$7',
+        [title, description, skills, imageUrl, '', websiteUrl, id]
       );
     } else {
       await client.query(
-        'UPDATE portfolio_projects SET title=$1, description=$2, skills=$3 WHERE id=$4',
-        [title, description, skills, id]
+        'UPDATE portfolio_projects SET title=$1, description=$2, skills=$3, website_url=$4 WHERE id=$5',
+        [title, description, skills, websiteUrl, id]
       );
     }
 
