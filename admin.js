@@ -471,7 +471,7 @@ router.post('/admin/projects/:id/edit/', receiveProjectUpload, async (req, res) 
     if (uploadedImage) {
       await client.query(
         'UPDATE portfolio_projects SET title=$1, description=$2, skills=$3, image_url=$4, image_data=$5, image_mime=$6, website_url=$7 WHERE id=$8',
-        [title, description, skills, '/project-image/' + id, uploadedImage.data, uploadedImage.mime, websiteUrl, id]
+        [title, description, skills, '/project-image/' + id + '?v=' + Date.now(), uploadedImage.data, uploadedImage.mime, websiteUrl, id]
       );
     } else if (imageUrl) {
       await client.query(
