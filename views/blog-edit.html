@@ -5,13 +5,24 @@
   <p style="color:#9ca3af">ADMIN DASHBOARD</p>
   <h1 style="font-size:2rem;font-weight:700;margin-bottom:1.5rem">Edit Blog Post</h1>
   {% if post.image_url %}
-    <img src="{{ post.image_url }}" alt="{{ post.title }}" style="display:block;width:100%;max-width:720px;aspect-ratio:16/9;object-fit:cover;border-radius:12px;margin-bottom:1.5rem">
-    <p style="color:#9ca3af;font-size:.85rem;margin-bottom:1rem">Blog image is taken from the linked Work project. To replace the image, edit that project in Admin → Saved Projects.</p>
+    <img src="{{ post.image_url }}" alt="{{ post.title }}" style="display:block;width:100%;max-width:720px;aspect-ratio:16/9;object-fit:cover;border-radius:12px;margin-bottom:1rem">
+  {% else %}
+    <p style="color:#9ca3af;margin-bottom:1rem">No blog picture selected.</p>
   {% endif %}
-  <form method="post" action="/admin/blogs/{{ post.id }}/edit/" style="display:grid;gap:1rem;background:#111827;border:1px solid #293449;border-radius:14px;padding:1.25rem">
+  <form method="post" enctype="multipart/form-data" action="/admin/blogs/{{ post.id }}/edit/" style="display:grid;gap:1rem;background:#111827;border:1px solid #293449;border-radius:14px;padding:1.25rem">
     <label style="display:grid;gap:.4rem;color:#cbd5e1">Blog title
       <input name="title" value="{{ post.title }}" required style="padding:.8rem;border-radius:8px;border:1px solid #334155;background:#0b1220;color:#fff">
     </label>
+    <label style="display:grid;gap:.4rem;color:#cbd5e1">Change blog picture
+      <input type="file" name="project_image" accept="image/jpeg,image/png,image/webp,image/gif" style="padding:.8rem;border-radius:8px;border:1px solid #334155;background:#0b1220;color:#fff">
+      <small style="color:#9ca3af">JPG, PNG, WEBP or GIF · Maximum 4 MB. Upload a new picture to replace the current one.</small>
+    </label>
+    {% if post.image_url %}
+    <label style="display:flex;align-items:center;gap:.6rem;color:#fca5a5">
+      <input type="checkbox" name="remove_image" value="yes" style="width:18px;height:18px">
+      Remove current picture
+    </label>
+    {% endif %}
     <label style="display:grid;gap:.4rem;color:#cbd5e1">Blog description / content
       <textarea name="content" rows="10" style="padding:.8rem;border-radius:8px;border:1px solid #334155;background:#0b1220;color:#fff">{{ post.content }}</textarea>
     </label>
