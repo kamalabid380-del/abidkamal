@@ -37,6 +37,8 @@ async function ensureTables() {
   await pool.query("ALTER TABLE portfolio_projects ADD COLUMN IF NOT EXISTS image_url TEXT NOT NULL DEFAULT ''");
   await pool.query("ALTER TABLE portfolio_projects ADD COLUMN IF NOT EXISTS skills TEXT NOT NULL DEFAULT ''");
   await pool.query('ALTER TABLE portfolio_projects ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()');
+  await pool.query('ALTER TABLE portfolio_projects ADD COLUMN IF NOT EXISTS image_data BYTEA');
+  await pool.query("ALTER TABLE portfolio_projects ADD COLUMN IF NOT EXISTS image_mime TEXT NOT NULL DEFAULT ''");
   await pool.query(`
     CREATE TABLE IF NOT EXISTS portfolio_posts (
       id BIGSERIAL PRIMARY KEY,
@@ -151,14 +153,84 @@ router.post('/admin/messages/:id/delete/', async (req, res) => {
   }
 });
 
-router.post('/admin/projects/new/', async (req, res) => {
+router.get('/project-image/:id', async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id <= 0) return res.sendStatus(404);
+    const result = await pool.query(
+      'SELECT image_data, image_mime FROM portfolio_projects WHERE id=$1',
+      [id]
+    );
+    const row = result.rows[0];
+    if (!row || !row.image_data || !row.image_mime) return res.sendStatus(404);
+    res.set('Content-Type', row.image_mime);
+    res.set('Cache-Control', 'public, max-age=86400');
+    res.send(row.image_data);
+  } catch (error) {
+    console.error('Project image load error:', error.message);
+    res.sendStatus(404);
+  }
+});
+
+function parseProjectMultipart(buffer, contentType) {
+  const boundaryMatch = /boundary=(?:"([^"]+)"|([^;]+))/i.exec(contentType || '');
+  if (!boundaryMatch) throw new Error('Invalid multipart form data.');
+  const boundary = Buffer.from('--' + (boundaryMatch[1] || boundaryMatch[2]));
+  const fields = {};
+  let image = null;
+  let cursor = 0;
+  while (cursor < buffer.length) {
+    const start = buffer.indexOf(boundary, cursor);
+    if (start < 0) break;
+    let partStart = start + boundary.length;
+    if (buffer.slice(partStart, partStart + 2).toString() === '--') break;
+    if (buffer.slice(partStart, partStart + 2).toString() === '\r\n') partStart += 2;
+    const headerEnd = buffer.indexOf(Buffer.from('\r\n\r\n'), partStart);
+    if (headerEnd < 0) break;
+    const headers = buffer.slice(partStart, headerEnd).toString('utf8');
+    const dataStart = headerEnd + 4;
+    let next = buffer.indexOf(boundary, dataStart);
+    if (next < 0) break;
+    let dataEnd = next;
+    if (buffer.slice(dataEnd - 2, dataEnd).toString() === '\r\n') dataEnd -= 2;
+    const disposition = /content-disposition:\s*form-data;[^\r\n]*name="([^"]+)"(?:;\s*filename="([^"]*)")?/i.exec(headers);
+    if (disposition) {
+      const name = disposition[1];
+      const filename = disposition[2];
+      const data = buffer.slice(dataStart, dataEnd);
+      if (filename !== undefined && filename !== '') {
+        const mimeMatch = /content-type:\s*([^\r\n]+)/i.exec(headers);
+        image = { filename, mime: mimeMatch ? mimeMatch[1].trim().toLowerCase() : '', data };
+      } else {
+        fields[name] = data.toString('utf8');
+      }
+    }
+    cursor = next;
+  }
+  return { fields, image };
+}
+
+router.post('/admin/projects/new/', express.raw({ type: 'multipart/form-data', limit: '5mb' }), async (req, res) => {
   let client;
   try {
     await ensureTables();
-    const title = String((req.body && req.body.title) || '').trim();
-    const description = String((req.body && req.body.description) || '').trim();
-    const imageUrl = String((req.body && req.body.image_url) || '').trim();
-    const skills = String((req.body && req.body.skills) || '').trim();
+    const multipart = Buffer.isBuffer(req.body)
+      ? parseProjectMultipart(req.body, req.headers['content-type'])
+      : { fields: req.body || {}, image: null };
+    const title = String(multipart.fields.title || '').trim();
+    const description = String(multipart.fields.description || '').trim();
+    const imageUrl = String(multipart.fields.image_url || '').trim();
+    const skills = String(multipart.fields.skills || '').trim();
+    const uploadedImage = multipart.image;
+    if (uploadedImage) {
+      const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+      if (!allowedTypes.includes(uploadedImage.mime)) {
+        return res.status(400).send('Please upload JPG, PNG, WEBP or GIF image.');
+      }
+      if (uploadedImage.data.length > 4 * 1024 * 1024) {
+        return res.status(400).send('Image must be 4 MB or smaller.');
+      }
+    }
     if (!title) return res.status(400).send('Project title is required.');
 
     const baseSlug = title.toLowerCase().normalize('NFKD')
@@ -176,8 +248,8 @@ router.post('/admin/projects/new/', async (req, res) => {
     }
 
     const saved = await client.query(
-      'INSERT INTO portfolio_projects (title, slug, description, image_url, skills) VALUES ($1,$2,$3,$4,$5) RETURNING id',
-      [title, slug, description, imageUrl, skills]
+      'INSERT INTO portfolio_projects (title, slug, description, image_url, skills, image_data, image_mime) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id',
+      [title, slug, description, imageUrl, skills, uploadedImage ? uploadedImage.data : null, uploadedImage ? uploadedImage.mime : '']
     );
 
     await client.query(
@@ -185,6 +257,12 @@ router.post('/admin/projects/new/', async (req, res) => {
       [title, slug, description, saved.rows[0].id]
     );
 
+    if (uploadedImage) {
+      await client.query(
+        'UPDATE portfolio_projects SET image_url=$1 WHERE id=$2',
+        ['/project-image/' + saved.rows[0].id, saved.rows[0].id]
+      );
+    }
     await client.query('COMMIT');
     return res.redirect('/admin/');
   } catch (error) {
