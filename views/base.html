@@ -16,6 +16,22 @@
 
   <script>document.documentElement.className += ' js';</script>
   {% block head %}{% endblock %}
+
+  <style>
+    /* Alternating reveal layout for Work and Blog cards */
+    .work-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.5rem; }
+    .work-entry { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 2rem; }
+    .work-entry > a { grid-column: 2; grid-row: 1; }
+    .work-entry-copy { grid-column: 1; grid-row: 1; margin-top: 0; }
+    .work-entry > a img { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; }
+    .blog-entry { align-items: center; }
+    @media (max-width: 767px) {
+      .work-entry { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+      .work-entry > a, .work-entry-copy { grid-column: 1; grid-row: auto; }
+      .work-entry-copy { margin-top: .25rem; }
+    }
+  </style>
+
 </head>
 
 <body class="page-enter">
