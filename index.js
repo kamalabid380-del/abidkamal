@@ -8,6 +8,52 @@ const admin = require('./admin');
 const app = express();
 nunjucks.configure(path.join(__dirname, 'views'), { express: app, autoescape: true });
 app.use(express.static(path.join(__dirname, 'public')));
+
+// Public SEO endpoints must be registered before authentication/admin middleware.
+const SITE_ORIGIN = 'https://abidkamal-k7zv.vercel.app';
+const escapeXml = value => String(value).replace(/[<>&'"]/g, char => ({
+  '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;'
+}[char]));
+
+app.get('/robots.txt', (req, res) => {
+  res.type('text/plain').send([
+    'User-agent: *',
+    'Allow: /',
+    'Disallow: /admin/',
+    `Sitemap: ${SITE_ORIGIN}/sitemap.xml`,
+    ''
+  ].join('\\n'));
+});
+
+app.get('/sitemap.xml', async (req, res) => {
+  const urls = ['/', '/work/', '/blogs/', '/contact/'];
+  try {
+    await admin.ensureTables();
+    const result = await admin.pool.query(
+      "SELECT slug FROM portfolio_projects WHERE slug IS NOT NULL AND BTRIM(slug) <> '' ORDER BY created_at DESC"
+    );
+    for (const row of result.rows) {
+      urls.push(`/work/${encodeURIComponent(row.slug)}/`);
+    }
+  } catch (error) {
+    // Keep the main sitemap available even if the optional project query fails.
+    console.error('Sitemap project lookup error:', error.message);
+  }
+
+  const uniqueUrls = [...new Set(urls)];
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\\n` +
+    `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\\n` +
+    uniqueUrls.map(route =>
+      `  <url><loc>${escapeXml(SITE_ORIGIN + route)}</loc></url>`
+    ).join('\\n') +
+    '\\n</urlset>';
+
+  res.status(200);
+  res.set('Content-Type', 'application/xml; charset=utf-8');
+  res.set('Cache-Control', 'public, max-age=0, s-maxage=300, stale-while-revalidate=600');
+  res.send(xml);
+});
+
 app.use(auth);
 app.use(admin.router);
 
