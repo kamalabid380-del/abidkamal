@@ -22,7 +22,7 @@ app.get('/robots.txt', (req, res) => {
     'Disallow: /admin/',
     `Sitemap: ${SITE_ORIGIN}/sitemap.xml`,
     ''
-  ].join('\\n'));
+  ].join('\n'));
 });
 
 app.get('/sitemap.xml', async (req, res) => {
@@ -41,12 +41,12 @@ app.get('/sitemap.xml', async (req, res) => {
   }
 
   const uniqueUrls = [...new Set(urls)];
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>\\n` +
-    `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\\n` +
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n` +
+    `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
     uniqueUrls.map(route =>
       `  <url><loc>${escapeXml(SITE_ORIGIN + route)}</loc></url>`
-    ).join('\\n') +
-    '\\n</urlset>';
+    ).join('\n') +
+    '\n</urlset>';
 
   res.status(200);
   res.set('Content-Type', 'application/xml; charset=utf-8');
